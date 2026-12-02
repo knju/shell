@@ -49,10 +49,10 @@ StyledRect {
         copiedTimer.restart();
     }
 
-    color: "#e6e1ce"
+    color: Colours.palette.m3surfaceContainer
     radius: 2
     border.width: 1
-    border.color: "#a09a85"
+    border.color: Colours.palette.m3outlineVariant
 
     implicitHeight: content.implicitHeight + Tokens.padding.large * 2
 
@@ -82,6 +82,7 @@ StyledRect {
     FileView {
         id: scratchFile
 
+        printErrors: false
         path: root.scratchPath
         atomicWrites: true
         blockWrites: false
@@ -144,7 +145,7 @@ StyledRect {
             StyledText {
                 text: "03 / PERSISTENT SCRATCHPAD"
                 font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-                color: "#38372f"
+                color: Colours.palette.m3onSurface
             }
 
             Item {
@@ -154,7 +155,7 @@ StyledRect {
             StyledText {
                 text: root.loaded ? "AUTOSAVE READY" : "LOADING"
                 font: Tokens.font.body.small
-                color: root.loaded ? "#526347" : "#625f52"
+                color: root.loaded ? Colours.palette.m3success : Colours.palette.m3onSurfaceVariant
             }
         }
 
@@ -172,11 +173,11 @@ StyledRect {
                 implicitHeight: Math.max(205, contentHeight + Tokens.padding.large * 2)
                 enabled: root.loaded
 
-                color: "#38372f"
-                selectionColor: "#555b3e"
-                selectedTextColor: "#f5f0db"
+                color: Colours.palette.m3onSurface
+                selectionColor: Colours.palette.m3primary
+                selectedTextColor: Colours.palette.m3onPrimary
                 placeholderText: "Write notes, commands, findings...\n\n# Assessment\n- Target:\n- Credentials:\n- Findings:\n"
-                placeholderTextColor: "#625f52"
+                placeholderTextColor: Colours.palette.m3onSurfaceVariant
 
                 font.family: "monospace"
                 font.pixelSize: 14
@@ -203,7 +204,7 @@ StyledRect {
                     + (editor.text.length === 0 ? 0 : editor.text.split("\n").length)
                     + " LINES"
                 font: Tokens.font.body.small
-                color: "#625f52"
+                color: Colours.palette.m3onSurfaceVariant
             }
 
             Item {
@@ -215,13 +216,13 @@ StyledRect {
                 implicitHeight: clearText.implicitHeight + Tokens.padding.small * 2
                 radius: 1
                 color: root.clearArmed
-                    ? "#a35d4e"
-                    : "#cbc5ae"
+                    ? Colours.palette.m3errorContainer
+                    : Colours.palette.m3surfaceContainerHigh
 
                 StateLayer {
                     color: root.clearArmed
-                        ? "#fff4dc"
-                        : "#38372f"
+                        ? Colours.palette.m3onErrorContainer
+                        : Colours.palette.m3onSurface
 
                     onClicked: {
                         if (!root.clearArmed) {
@@ -240,8 +241,8 @@ StyledRect {
                     text: root.clearArmed ? "CONFIRM CLEAR" : "CLEAR"
                     font: Tokens.font.body.small
                     color: root.clearArmed
-                        ? "#fff4dc"
-                        : "#38372f"
+                        ? Colours.palette.m3onErrorContainer
+                        : Colours.palette.m3onSurface
                 }
             }
         }
@@ -249,13 +250,13 @@ StyledRect {
         StyledRect {
             Layout.fillWidth: true
             implicitHeight: 1
-            color: "#a09a85"
+            color: Colours.palette.m3outlineVariant
         }
 
         StyledText {
             text: "QUICK COMMAND SHELF"
             font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-            color: "#38372f"
+            color: Colours.palette.m3onSurface
         }
 
         Flow {
@@ -301,11 +302,11 @@ StyledRect {
                     implicitWidth: chipText.implicitWidth + Tokens.padding.medium * 2
                     implicitHeight: chipText.implicitHeight + Tokens.padding.small * 2
                     radius: 1
-                    color: "#cbc5ae"
+                    color: Colours.palette.m3surfaceContainerHigh
                     opacity: available ? 1 : 0.45
 
                     StateLayer {
-                        color: "#38372f"
+                        color: Colours.palette.m3onSurface
                         disabled: !snippetChip.available
                         onClicked: root.copySnippet(modelData.label, modelData.command)
                     }
@@ -319,8 +320,8 @@ StyledRect {
                             : modelData.label
                         font: Tokens.font.body.small
                         color: root.copiedLabel === modelData.label
-                            ? "#555b3e"
-                            : "#38372f"
+                            ? Colours.palette.m3primary
+                            : Colours.palette.m3onSurface
                     }
                 }
             }
@@ -329,7 +330,7 @@ StyledRect {
         StyledText {
             text: "SAVED TO ~/.local/share/quickshell/scratchpad.md"
             font: Tokens.font.body.small
-            color: "#625f52"
+            color: Colours.palette.m3onSurfaceVariant
             wrapMode: Text.Wrap
         }
     }
