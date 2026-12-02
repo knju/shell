@@ -152,6 +152,7 @@ StyledRect {
             Layout.fillWidth: true
             visible: root.topology
             firewall: root.firewall
+            selectedHook: root.selectedHook
             onInspect: hook => root.inspectHook(hook)
         }
         FirewallInspector {
