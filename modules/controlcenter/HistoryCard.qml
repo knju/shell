@@ -55,7 +55,7 @@ StyledRect {
             c = push(c, valid(gpuSample?.utilization) ? gpuSample.utilization : null);
         }
     }
-    implicitHeight: 220
+    implicitHeight: network ? 220 : 320
     color: Colours.palette.m3surfaceContainer
     border.width: 1
     border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.7)
@@ -71,13 +71,24 @@ StyledRect {
             StyledText { text: "LIVE / 30 SEC"; color: Colours.palette.m3onSurfaceVariant; font.pixelSize: 10; font.letterSpacing: 1 }
         }
         RowLayout {
+            visible: root.network
             Layout.fillWidth: true
             Metric { Layout.fillWidth: true; label: root.network ? "RECEIVE" : "CPU"; value: root.network ? root.rate(root.latest(root.a)) : root.percent(root.latest(root.a)); ink: Colours.palette.m3primary }
             Metric { Layout.fillWidth: true; label: root.network ? "TRANSMIT" : "RAM"; value: root.network ? root.rate(root.latest(root.b)) : root.percent(root.latest(root.b)); ink: Colours.palette.m3tertiary }
             Metric { visible: !root.network; Layout.fillWidth: true; label: "GPU"; value: root.percent(root.latest(root.c)); ink: Colours.palette.m3secondary }
         }
+        ColumnLayout {
+            visible: !root.network
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 9
+            UsageLane { Layout.fillWidth: true; Layout.fillHeight: true; label: "CPU"; history: root.a; ink: Colours.palette.m3primary; symbol: "memory" }
+            UsageLane { Layout.fillWidth: true; Layout.fillHeight: true; label: "RAM"; history: root.b; ink: Colours.palette.m3tertiary; symbol: "storage" }
+            UsageLane { Layout.fillWidth: true; Layout.fillHeight: true; label: "GPU"; history: root.c; ink: Colours.palette.m3secondary; symbol: "developer_board" }
+        }
         Canvas {
             id: plot
+            visible: root.network
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: 92
@@ -123,6 +134,75 @@ StyledRect {
             wrapMode: Text.Wrap
         }
     }
+    component UsageLane: ColumnLayout {
+        id: lane
+        required property string label
+        required property string symbol
+        required property var history
+        required property color ink
+        readonly property var current: root.latest(history)
+        Layout.minimumHeight: 68
+        spacing: 4
+
+        RowLayout {
+            Layout.fillWidth: true
+            MaterialIcon { text: lane.symbol; color: lane.ink }
+            StyledText { text: lane.label; font.pixelSize: 12; font.weight: Font.Medium; color: Colours.palette.m3onSurface }
+            Item { Layout.fillWidth: true }
+            StyledText { text: root.percent(lane.current); color: lane.ink; font.pixelSize: 19; font.weight: Font.Light }
+        }
+        Rectangle {
+            id: gauge
+            Layout.fillWidth: true
+            implicitHeight: 5
+            radius: 2
+            color: Colours.palette.m3surfaceContainerHighest
+            Rectangle {
+                height: gauge.height
+                width: root.valid(lane.current) ? gauge.width * Math.max(0, Math.min(1, lane.current / 100)) : 0
+                radius: 2
+                color: lane.ink
+                Behavior on width { NumberAnimation { duration: 180 } }
+            }
+        }
+        Canvas {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 32
+            readonly property var values: lane.history
+            readonly property color ink: lane.ink
+            readonly property color gridInk: Colours.palette.m3outlineVariant
+            onValuesChanged: requestPaint()
+            onInkChanged: requestPaint()
+            onGridInkChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onAvailableChanged: { if (available) requestPaint(); }
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.clearRect(0, 0, width, height);
+                ctx.strokeStyle = Qt.alpha(gridInk, 0.30);
+                ctx.lineWidth = 1;
+                for (let i = 0; i <= 2; i++) {
+                    const y = 2 + i * (height - 4) / 2;
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+                }
+                ctx.strokeStyle = ink;
+                ctx.lineWidth = 1.8;
+                let pen = false;
+                ctx.beginPath();
+                for (let i = 0; i < values.length; i++) {
+                    if (!root.valid(values[i])) { pen = false; continue; }
+                    const x = width * i / Math.max(1, values.length - 1);
+                    const y = height - 2 - (height - 4) * Math.max(0, Math.min(1, values[i] / 100));
+                    if (pen) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+                    pen = true;
+                }
+                ctx.stroke();
+            }
+        }
+    }
+
     component Metric: ColumnLayout {
         id: metric
         required property string label
