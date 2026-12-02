@@ -11,6 +11,8 @@ PersistentProperties {
     property bool dashboard
     property bool utilities
     property bool sidebar
+    property bool controlcenter
+    property int controlcenterRefreshNonce
 
     // Dashboard state
     property int dashboardTab
