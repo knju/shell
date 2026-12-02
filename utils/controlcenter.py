@@ -468,20 +468,28 @@ def read_containers() -> list[dict[str, str]]:
         return []
 
 
-def read_vms() -> list[dict[str, str]]:
-    result = output(["virsh", "list", "--all"], timeout=3.5)
-    if result is None:
-        return []
+VM_URIS = ("qemu:///system", "qemu:///session")
 
+
+def read_vms() -> tuple[list[dict[str, str]], dict[str, str]]:
+    """Inspect both local libvirt connections without requiring root."""
     vms: list[dict[str, str]] = []
-    for line in result.splitlines():
-        parts = line.split(maxsplit=2)
-        if len(parts) != 3 or parts[0].lower() == "id":
+    status: dict[str, str] = {}
+    for uri in VM_URIS:
+        result = run(["virsh", "-c", uri, "list", "--all"], timeout=3.5)
+        if result is None:
+            status[uri] = "Unavailable or timed out"
             continue
-        if not (parts[0] == "-" or parts[0].isdigit()):
+        if result.returncode != 0:
+            status[uri] = result.stderr.strip()[:300] or "Connection failed"
             continue
-        vms.append({"name": parts[1], "state": parts[2].lower()})
-    return vms
+        status[uri] = "ok"
+        for line in result.stdout.splitlines():
+            parts = line.split(maxsplit=2)
+            if len(parts) != 3 or not (parts[0] == "-" or parts[0].isdigit()):
+                continue
+            vms.append({"name": parts[1], "state": parts[2].lower(), "uri": uri})
+    return vms, status
 
 
 def read_resources() -> dict[str, Any]:
@@ -524,6 +532,7 @@ def snapshot() -> dict[str, Any]:
     # when it is present, but retain the state-file value as a fallback.
     network["tun0"] = network["tun0"] or htb["local"]
 
+    vms, vm_connections = read_vms()
     return {
         "timestamp": time.time(),
         "resources": read_resources(),
@@ -533,7 +542,8 @@ def snapshot() -> dict[str, Any]:
         "firewall": read_firewall(),
         "htb": htb,
         "containers": read_containers(),
-        "vms": read_vms(),
+        "vms": vms,
+        "vm_connections": vm_connections,
     }
 
 
@@ -541,7 +551,7 @@ def valid_resource_name(name: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}", name))
 
 
-def action(kind: str, operation: str, name: str) -> dict[str, Any]:
+def action(kind: str, operation: str, name: str, uri: str = "") -> dict[str, Any]:
     if not valid_resource_name(name):
         raise ValueError("Invalid resource name")
 
@@ -552,7 +562,9 @@ def action(kind: str, operation: str, name: str) -> dict[str, Any]:
         args = ["podman", operation, name]
     elif kind == "vm":
         verb = {"start": "start", "stop": "shutdown", "restart": "reboot"}[operation]
-        args = ["virsh", verb, name]
+        if uri not in VM_URIS:
+            raise ValueError("Invalid or missing libvirt connection")
+        args = ["virsh", "-c", uri, verb, name]
     else:
         raise ValueError("Invalid resource type")
 
@@ -581,10 +593,10 @@ def main() -> int:
         result = {"gpu": read_gpu()}
     elif not args or args == ["snapshot"]:
         result: dict[str, Any] = snapshot()
-    elif len(args) == 4 and args[0] == "action":
-        result = action(args[1], args[2], args[3])
+    elif len(args) in (4, 5) and args[0] == "action":
+        result = action(*args[1:])
     else:
-        raise ValueError("Usage: controlcenter.py [snapshot | action KIND OPERATION NAME]")
+        raise ValueError("Usage: controlcenter.py [snapshot | action KIND OPERATION NAME [URI]]")
 
     print(json.dumps(result, separators=(",", ":")))
     return 0
