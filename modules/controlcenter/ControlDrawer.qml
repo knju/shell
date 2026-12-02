@@ -21,6 +21,7 @@ StyledWindow {
     readonly property string helperPath: Quickshell.shellPath("utils/controlcenter.py")
 
     property bool closing: false
+    property string snapshotStatus: "AWAITING LINK"
     property int generation: 0
     property int requestGeneration: -1
     property var snapshot: ({
@@ -38,6 +39,7 @@ StyledWindow {
             return;
 
         requestGeneration = generation;
+        snapshotStatus = "SYNCING";
         snapshotProcess.exec(["python3", helperPath, "snapshot"]);
     }
 
@@ -47,11 +49,11 @@ StyledWindow {
     }
 
     name: "controlcenter"
-    implicitWidth: 560
+    implicitWidth: Math.min(1680, Math.round(screen.width * 0.94))
+    implicitHeight: Math.min(950, Math.round(screen.height * 0.84))
 
     anchors.top: true
-    anchors.bottom: true
-    anchors.right: true
+    margins.top: 12
 
     visible: opened || closing
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
@@ -100,9 +102,14 @@ StyledWindow {
 
                 try {
                     const value = JSON.parse(text);
-                    if (!value.error)
+                    if (!value.error) {
                         root.snapshot = value;
+                        root.snapshotStatus = "LINK ESTABLISHED";
+                    } else {
+                        root.snapshotStatus = "TELEMETRY ERROR: " + value.error;
+                    }
                 } catch (error) {
+                    root.snapshotStatus = "TELEMETRY UNAVAILABLE";
                     console.warn("Control Center: invalid telemetry JSON", error);
                 }
             }
@@ -110,8 +117,10 @@ StyledWindow {
 
         stderr: StdioCollector {
             onStreamFinished: {
-                if (text.trim().length > 0)
+                if (text.trim().length > 0) {
+                    root.snapshotStatus = "TELEMETRY UNAVAILABLE";
                     console.warn("Control Center telemetry:", text.trim());
+                }
             }
         }
     }
@@ -145,17 +154,18 @@ StyledWindow {
     Item {
         id: movingPanel
 
-        anchors.fill: parent
-        x: root.opened ? 0 : width
+        width: parent.width
+        height: parent.height
+        y: root.opened ? 0 : -height
         opacity: root.opened ? 1 : 0
         clip: true
 
-        onXChanged: {
-            if (!root.opened && x >= width)
+        onYChanged: {
+            if (!root.opened && y <= -height)
                 root.closing = false;
         }
 
-        Behavior on x {
+        Behavior on y {
             NumberAnimation {
                 duration: 230
                 easing.type: Easing.OutCubic
@@ -171,10 +181,10 @@ StyledWindow {
 
         StyledRect {
             anchors.fill: parent
-            color: Colours.palette.m3surface
-            radius: Tokens.rounding.large
+            color: "#d7d2bd"
+            radius: 2
             border.width: 1
-            border.color: Colours.palette.m3outlineVariant
+            border.color: "#a09a85"
         }
 
         ColumnLayout {
@@ -191,26 +201,40 @@ StyledWindow {
                     spacing: Tokens.spacing.extraSmall
 
                     StyledText {
-                        text: "CONTROL CENTER"
-                        font: Tokens.font.body.large
-                        color: Colours.palette.m3onSurface
+                        text: "CONTROL CENTER  /  HOME"
+                        font.family: "Montserrat"
+                        font.pixelSize: 28
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 3
+                        color: "#38372f"
                     }
 
                     StyledText {
-                        text: "SYSTEM  /  LAB  /  SCRATCHPAD"
+                        text: "01 SYSTEM     /     02 LAB     /     03 ARCHIVE"
                         font: Tokens.font.body.small
-                        color: Colours.palette.m3onSurfaceVariant
+                        color: "#625f52"
                     }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                StyledText {
+                    text: root.snapshotStatus
+                    font.family: "monospace"
+                    font.pixelSize: 12
+                    color: "#625f52"
+                    Layout.maximumWidth: 300
+                    elide: Text.ElideRight
                 }
 
                 StyledRect {
                     implicitWidth: closeIcon.implicitWidth + Tokens.padding.medium * 2
                     implicitHeight: closeIcon.implicitHeight + Tokens.padding.medium
-                    radius: Tokens.rounding.full
-                    color: Colours.palette.m3surfaceContainerHigh
+                    radius: 1
+                    color: "#cbc5ae"
 
                     StateLayer {
-                        color: Colours.palette.m3onSurface
+                        color: "#38372f"
                         onClicked: root.close()
                     }
 
@@ -219,9 +243,15 @@ StyledWindow {
 
                         anchors.centerIn: parent
                         text: "close"
-                        color: Colours.palette.m3onSurface
+                        color: "#38372f"
                     }
                 }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 5
+                color: "#575547"
             }
 
             Flickable {
@@ -236,21 +266,27 @@ StyledWindow {
 
                 ScrollBar.vertical: ScrollBar {}
 
-                ColumnLayout {
+                GridLayout {
                     id: cards
 
                     width: content.width
-                    spacing: Tokens.spacing.medium
+                    columns: width >= 1050 ? 3 : (width >= 700 ? 2 : 1)
+                    columnSpacing: 14
+                    rowSpacing: 14
 
                     TelemetryCard {
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.alignment: Qt.AlignTop
                         active: root.opened
-                        data: root.snapshot
+                        snapshot: root.snapshot
                     }
 
                     LabDeckCard {
                         Layout.fillWidth: true
-                        data: root.snapshot
+                        Layout.preferredWidth: 1
+                        Layout.alignment: Qt.AlignTop
+                        snapshot: root.snapshot
                         helperPath: root.helperPath
 
                         onActionCompleted: root.refresh()
@@ -260,6 +296,8 @@ StyledWindow {
                         id: scratchpad
 
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.alignment: Qt.AlignTop
                         active: root.opened
                         tun0: root.snapshot.network
                             ? (root.snapshot.network.tun0 || root.snapshot.htb.local || "")
@@ -272,9 +310,9 @@ StyledWindow {
                 Layout.fillWidth: true
 
                 StyledText {
-                    text: "CAELESTIA  /  QUICKSHELL"
+                    text: "CAELESTIA  //  HOME TERMINAL"
                     font: Tokens.font.body.small
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: "#625f52"
                 }
 
                 Item {
@@ -284,7 +322,7 @@ StyledWindow {
                 StyledText {
                     text: "ESC TO CLOSE"
                     font: Tokens.font.body.small
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: "#625f52"
                 }
             }
         }
