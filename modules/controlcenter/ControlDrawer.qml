@@ -258,7 +258,13 @@ StyledWindow {
                         QuickStrip {
                             Layout.fillWidth: true
                         }
-                        Item { Layout.fillHeight: board.columns === 3 }
+                        HistoryCard {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: board.columns === 3
+                            sample: root.snapshot
+                            active: root.opened
+                            network: false
+                        }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -278,7 +284,13 @@ StyledWindow {
                             helperPath: root.helperPath
                             onActionCompleted: root.refresh()
                         }
-                        Item { Layout.fillHeight: board.columns === 3 }
+                        HistoryCard {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: board.columns === 3
+                            sample: root.snapshot
+                            active: root.opened
+                            network: true
+                        }
                     }
                     ScratchpadCard {
                         id: scratchpad
