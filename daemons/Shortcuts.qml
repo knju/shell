@@ -99,6 +99,18 @@ Scope {
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type
+        name: "controlcenter"
+        description: "Toggle Control Center"
+        onPressed: {
+            const screenState = ShellState.forActive();
+            if (screenState)
+                screenState.controlcenter = !screenState.controlcenter;
+        }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
         name: "utilities"
         description: "Toggle utilities"
         onPressed: {

@@ -10,6 +10,7 @@ import Caelestia.Config
 import qs.services
 import qs.modules.areapicker
 import qs.modules.background
+import qs.modules.controlcenter
 import qs.modules.drawers
 import qs.modules.lock
 import qs.daemons
@@ -43,6 +44,7 @@ ShellRoot {
     // Modules
     Background {}
     Drawers {}
+    ControlCenter {}
     AreaPicker {}
     Lock {
         id: lock
