@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import time
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -76,34 +77,94 @@ def output(args: list[str], timeout: float = 2.0) -> str | None:
     return result.stdout.strip()
 
 
-def read_rapl() -> dict[str, Any]:
-    try:
-        energy = int((RAPL_DIR / "energy_uj").read_text().strip())
-        maximum = int((RAPL_DIR / "max_energy_range_uj").read_text().strip())
-        now = time.monotonic()
-        previous: dict[str, Any] | None = None
+def rapl_candidates() -> list[Path]:
+    """Find package energy domains, excluding core/uncore/DRAM subdomains."""
+    override = os.environ.get("RAPL_PACKAGE_PATH")
+    if override:
+        return [Path(override)]
+    paths = [RAPL_DIR]
+    base = Path("/sys/class/powercap")
+    for pattern in ("intel-rapl:[0-9]*", "intel-rapl/intel-rapl:[0-9]*",
+                    "intel-rapl-mmio:[0-9]*", "intel-rapl-mmio/intel-rapl-mmio:[0-9]*",
+                    "amd-rapl:[0-9]*", "amd-rapl/amd-rapl:[0-9]*"):
+        paths.extend(sorted(base.glob(pattern)))
+    result = []
+    seen = set()
+    for path in paths:
+        try:
+            if not (path / "name").read_text().strip().lower().startswith("package"):
+                continue
+            resolved = path.resolve()
+            if resolved not in seen:
+                seen.add(resolved)
+                result.append(path)
+        except OSError:
+            continue
+    return result
 
+
+def read_energy(path: Path) -> int:
+    try:
+        return int(path.read_text().strip())
+    except PermissionError:
+        # Only attempt a fixed, read-only command using existing sudo permission.
+        # Never prompt for credentials from the desktop.
+        sudo = shutil.which("sudo")
+        if sudo:
+            value = output([sudo, "-n", "--", "/usr/bin/cat", str(path)], timeout=1.0)
+            if value is not None:
+                return int(value)
+        raise
+
+
+def read_rapl() -> dict[str, Any]:
+    status = "missing"
+    denied_path = None
+    for directory in rapl_candidates():
+        energy_path = directory / "energy_uj"
+        try:
+            energy = read_energy(energy_path)
+            maximum = read_energy(directory / "max_energy_range_uj")
+            if maximum <= 0 or not 0 <= energy <= maximum:
+                raise ValueError("Invalid RAPL counter")
+        except PermissionError:
+            status = "permission"
+            denied_path = denied_path or str(energy_path)
+            continue
+        except (OSError, ValueError):
+            if status != "permission":
+                status = "error"
+            continue
+
+        now = time.monotonic()
+        identity = str(directory.resolve())
+        watts = None
         try:
             previous = json.loads(RAPL_SAMPLE.read_text())
-        except (OSError, ValueError, TypeError):
+            if previous.get("source") == identity:
+                elapsed = now - float(previous["time"])
+                delta = energy - int(previous["energy"])
+                if delta < 0:
+                    delta += maximum
+                if 0.25 <= elapsed <= 30 and 0 <= delta <= maximum:
+                    watts = round(delta / 1_000_000 / elapsed, 2)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
 
-        watts: float | None = None
-        if previous is not None:
-            elapsed = now - float(previous["time"])
-            delta = energy - int(previous["energy"])
-            if delta < 0:
-                delta += maximum
-            if 0.25 <= elapsed <= 30 and delta >= 0:
-                watts = round(delta / 1_000_000 / elapsed, 2)
-
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        temporary = RAPL_SAMPLE.with_suffix(".tmp")
-        temporary.write_text(json.dumps({"energy": energy, "time": now}))
-        temporary.replace(RAPL_SAMPLE)
-        return {"watts": watts}
-    except (OSError, ValueError, KeyError, TypeError):
-        return {"watts": None}
+        temporary = None
+        try:
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(mode="w", dir=CACHE_DIR, delete=False) as handle:
+                temporary = Path(handle.name)
+                json.dump({"source": identity, "energy": energy, "time": now}, handle)
+            temporary.replace(RAPL_SAMPLE)
+        except OSError:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+            return {"watts": None, "status": "error", "source": "Intel RAPL", "path": str(energy_path)}
+        return {"watts": watts, "status": "ok" if watts is not None else "sampling",
+                "source": "Package RAPL", "path": str(energy_path)}
+    return {"watts": None, "status": status, "path": denied_path, "source": "Package RAPL"}
 
 
 def read_gpu() -> dict[str, Any] | None:
