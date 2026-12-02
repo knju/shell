@@ -16,20 +16,18 @@ StyledWindow {
     id: root
 
     required property var screenState
-
     readonly property bool opened: screenState ? screenState.controlcenter : false
     readonly property string helperPath: Quickshell.shellPath("utils/controlcenter.py")
-
     property bool closing: false
-    property int page: 0
-    property string snapshotStatus: "AWAITING LINK"
     property int generation: 0
     property int requestGeneration: -1
+    property bool received: false
+    property string snapshotStatus: "Connecting"
     property var snapshot: ({
         cpu: { watts: null },
         gpu: null,
         network: { interfaces: [], tun0: "" },
-        firewall: { readable: false, active: false, policies: {} },
+        firewall: { readable: false, service: "unknown", hooks: [] },
         htb: { local: "", target: "", hostname: "" },
         containers: [],
         vms: []
@@ -38,9 +36,9 @@ StyledWindow {
     function refresh(): void {
         if (!opened || snapshotProcess.running)
             return;
-
         requestGeneration = generation;
-        snapshotStatus = "SYNCING";
+        if (!received)
+            snapshotStatus = "Connecting";
         snapshotProcess.exec(["python3", helperPath, "snapshot"]);
     }
 
@@ -50,330 +48,273 @@ StyledWindow {
     }
 
     name: "controlcenter"
-    implicitWidth: Math.min(1680, Math.round(screen.width * 0.94))
-    implicitHeight: Math.min(950, Math.round(screen.height * 0.84))
-
-    anchors.top: true
-    margins.top: 12
-
+    anchors {
+        top: true
+        bottom: true
+        left: true
+        right: true
+    }
     visible: opened || closing
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     Component.onCompleted: {
-        // Do not restore an open overlay after a shell restart/reload.
         if (screenState)
             screenState.controlcenter = false;
     }
 
     onOpenedChanged: {
         generation++;
-
         if (opened) {
+            hideTimer.stop();
             closing = false;
-            page = 0;
             Qt.callLater(() => {
-                if (!opened)
-                    return;
-                refresh();
-                movingPanel.forceActiveFocus();
+                if (opened) {
+                    panel.forceActiveFocus();
+                    refresh();
+                }
             });
         } else {
             if (snapshotProcess.running)
                 snapshotProcess.running = false;
             closing = true;
+            hideTimer.restart();
         }
     }
 
-    Connections {
-        function onControlcenterRefreshNonceChanged(): void {
-            root.refresh();
-        }
+    Timer {
+        id: hideTimer
+        interval: 260
+        onTriggered: root.closing = false
+    }
 
+    Connections {
         target: root.screenState
+        function onControlcenterRefreshNonceChanged(): void { root.refresh(); }
     }
 
     Process {
         id: snapshotProcess
-
         stdout: StdioCollector {
             onStreamFinished: {
                 if (!root.opened || root.requestGeneration !== root.generation)
                     return;
-
                 try {
                     const value = JSON.parse(text);
-                    if (!value.error) {
-                        root.snapshot = value;
-                        root.snapshotStatus = "LINK ESTABLISHED";
-                    } else {
-                        root.snapshotStatus = "TELEMETRY ERROR: " + value.error;
-                    }
+                    if (value.error)
+                        throw new Error(value.error);
+                    root.snapshot = value;
+                    root.received = true;
+                    root.snapshotStatus = "Live";
                 } catch (error) {
-                    root.snapshotStatus = "TELEMETRY UNAVAILABLE";
-                    console.warn("Control Center: invalid telemetry JSON", error);
+                    root.snapshotStatus = root.received ? "Stale data" : "Data unavailable";
+                    console.warn("Control Center:", error);
                 }
             }
         }
-
         stderr: StdioCollector {
             onStreamFinished: {
-                if (text.trim().length > 0) {
-                    root.snapshotStatus = "TELEMETRY UNAVAILABLE";
-                    console.warn("Control Center telemetry:", text.trim());
-                }
+                if (text.trim().length > 0)
+                    console.warn("Control Center:", text.trim());
             }
         }
     }
 
     Timer {
-        id: refreshTimer
-
         interval: 2500
         repeat: true
         running: root.opened
-
         onTriggered: root.refresh()
+    }
+
+    SystemClock {
+        id: clock
+        precision: SystemClock.Seconds
     }
 
     HyprlandFocusGrab {
         active: root.opened
         windows: [root]
-
-        onCleared: {
-            if (root.opened)
-                root.close();
-        }
+        onCleared: { if (root.opened) root.close(); }
     }
 
     Shortcut {
         sequence: "Escape"
         context: Qt.WindowShortcut
+        enabled: root.opened
         onActivated: root.close()
     }
 
-    Shortcut {
-        sequence: "Ctrl+Right"
-        enabled: root.opened
-        onActivated: root.page = (root.page + 1) % 4
-    }
-    Shortcut {
-        sequence: "Ctrl+Left"
-        enabled: root.opened
-        onActivated: root.page = (root.page + 3) % 4
-    }
-
-    Item {
-        id: movingPanel
-
-        focus: true
+    FocusScope {
+        id: panel
         width: parent.width
         height: parent.height
         y: root.opened ? 0 : -height
         opacity: root.opened ? 1 : 0
-        clip: true
-
-        onYChanged: {
-            if (!root.opened && y <= -height)
-                root.closing = false;
-        }
-
-        Behavior on y {
-            NumberAnimation {
-                duration: 230
-                easing.type: Easing.OutCubic
-            }
-        }
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: 160
-                easing.type: Easing.OutCubic
-            }
-        }
+        Behavior on y { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 180 } }
 
         StyledRect {
             anchors.fill: parent
+            radius: Math.max(20, Tokens.rounding.large)
             color: Colours.palette.m3surface
-            radius: 2
             border.width: 1
             border.color: Colours.palette.m3outlineVariant
         }
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: Tokens.padding.large
-            spacing: Tokens.spacing.medium
+            anchors.margins: Math.max(16, Math.min(42, panel.width * 0.025))
+            spacing: 18
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Tokens.spacing.small
+                spacing: 16
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: Tokens.spacing.extraSmall
-
+                    spacing: 5
                     StyledText {
-                        text: "CONTROL CENTER  /  HOME"
-                        font.family: "Montserrat"
-                        font.pixelSize: 28
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: 3
-                        color: Colours.palette.m3onSurface
-                    }
-
-                    StyledText {
-                        text: "DESKTOP / COMMAND DECK"
-                        font: Tokens.font.body.small
+                        text: "C A E L E S T I A     /     S Y S T E M S"
                         color: Colours.palette.m3onSurfaceVariant
+                        font.pixelSize: 11
+                    }
+                    StyledText {
+                        text: "Control center"
+                        font.pixelSize: panel.width < 700 ? 30 : 46
+                        font.weight: Font.Light
+                        font.letterSpacing: 0.7
                     }
                 }
-
-                Item { Layout.fillWidth: true }
-
-                StyledText {
-                    text: root.snapshotStatus
-                    font.family: "monospace"
-                    font.pixelSize: 12
-                    color: Colours.palette.m3onSurfaceVariant
-                    Layout.maximumWidth: 300
-                    elide: Text.ElideRight
+                ColumnLayout {
+                    spacing: 4
+                    StyledText {
+                        Layout.alignment: Qt.AlignRight
+                        text: Qt.formatDateTime(clock.date, "HH:mm:ss")
+                        font.pixelSize: panel.width < 700 ? 20 : 32
+                        font.weight: Font.Light
+                    }
+                    StyledText {
+                        Layout.alignment: Qt.AlignRight
+                        text: Qt.formatDateTime(clock.date, "ddd  /  dd MMM yyyy").toUpperCase()
+                        color: Colours.palette.m3onSurfaceVariant
+                        font.pixelSize: 11
+                    }
                 }
-
                 StyledRect {
-                    implicitWidth: closeIcon.implicitWidth + Tokens.padding.medium * 2
-                    implicitHeight: closeIcon.implicitHeight + Tokens.padding.medium
-                    radius: 1
+                    implicitWidth: 42
+                    implicitHeight: 42
+                    radius: 21
                     color: Colours.palette.m3surfaceContainerHigh
-
-                    StateLayer {
-                        color: Colours.palette.m3onSurface
-                        onClicked: root.close()
-                    }
-
-                    MaterialIcon {
-                        id: closeIcon
-
-                        anchors.centerIn: parent
-                        text: "close"
-                        color: Colours.palette.m3onSurface
-                    }
+                    MaterialIcon { anchors.centerIn: parent; text: "close" }
+                    StateLayer { onClicked: root.close() }
                 }
             }
 
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: 5
-                color: Colours.palette.m3primary
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                Repeater {
-                    model: ["01  HOME", "02  SYSTEM", "03  LAB", "04  NOTES"]
-                    delegate: Rectangle {
-                        id: tab
-                        required property int index
-                        required property string modelData
-                        Layout.fillWidth: true
-                        implicitHeight: 40
-                        color: root.page === index ? Colours.palette.m3primary : Colours.palette.m3surfaceContainerHigh
-                        StyledText {
-                            anchors.centerIn: parent
-                            text: tab.modelData
-                            font.letterSpacing: 1.5
-                            color: root.page === tab.index ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
-                        }
-                        StateLayer { color: Colours.palette.m3onSurface; onClicked: root.page = tab.index }
-                    }
+                implicitHeight: 1
+                color: Colours.palette.m3outlineVariant
+                Rectangle {
+                    width: Math.min(parent.width, 160)
+                    height: 3
+                    y: -1
+                    color: Colours.palette.m3primary
                 }
             }
 
             Flickable {
-                id: content
-
+                id: viewport
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
                 contentWidth: width
-                contentHeight: cards.implicitHeight
+                contentHeight: board.height
                 boundsBehavior: Flickable.StopAtBounds
-
-                ScrollBar.vertical: ScrollBar {}
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                 GridLayout {
-                    id: cards
+                    id: board
+                    width: viewport.width
+                    height: Math.max(viewport.height, implicitHeight)
+                    columns: width >= 1250 ? 3 : (width >= 790 ? 2 : 1)
+                    columnSpacing: 18
+                    rowSpacing: 18
 
-                    width: content.width
-                    columns: width >= 1050 ? 3 : (width >= 700 ? 2 : 1)
-                    columnSpacing: 14
-                    rowSpacing: 14
-
-                    HomeCard {
-                        visible: root.page === 0
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.columnSpan: cards.columns
-                        screen: root.screen
-                        onNavigate: page => root.page = page
-                    }
-
-                    TelemetryCard {
-                        visible: root.page === 1
-                        Layout.columnSpan: cards.columns
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
+                        Layout.fillHeight: board.columns === 3
                         Layout.alignment: Qt.AlignTop
-                        active: root.opened
-                        snapshot: root.snapshot
-                    }
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: board.width * 0.29
+                        spacing: 14
 
-                    LabDeckCard {
-                        visible: root.page === 2
-                        Layout.columnSpan: cards.columns
+                        TelemetryCard {
+                            Layout.fillWidth: true
+                            active: root.opened
+                            snapshot: root.snapshot
+                        }
+                        QuickStrip {
+                            Layout.fillWidth: true
+                        }
+                        Item { Layout.fillHeight: board.columns === 3 }
+                    }
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.preferredWidth: 1
+                        Layout.fillHeight: board.columns === 3
                         Layout.alignment: Qt.AlignTop
-                        snapshot: root.snapshot
-                        helperPath: root.helperPath
-
-                        onActionCompleted: root.refresh()
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: board.width * 0.39
+                        spacing: 14
+                        FirewallCard {
+                            Layout.fillWidth: true
+                            firewall: root.snapshot.firewall || ({})
+                            loaded: root.received
+                        }
+                        LabDeckCard {
+                            Layout.fillWidth: true
+                            snapshot: root.snapshot
+                            helperPath: root.helperPath
+                            onActionCompleted: root.refresh()
+                        }
+                        Item { Layout.fillHeight: board.columns === 3 }
                     }
-
                     ScratchpadCard {
-                        visible: root.page === 3
-                        Layout.columnSpan: cards.columns
                         id: scratchpad
-
+                        Layout.columnSpan: board.columns === 2 ? 2 : 1
                         Layout.fillWidth: true
-                        Layout.preferredWidth: 1
+                        Layout.fillHeight: board.columns === 3
                         Layout.alignment: Qt.AlignTop
-                        active: root.opened && root.page === 3
-                        tun0: root.snapshot.network
-                            ? (root.snapshot.network.tun0 || root.snapshot.htb.local || "")
-                            : (root.snapshot.htb.local || "")
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: board.width * 0.32
+                        active: root.opened
+                        tun0: root.snapshot.network?.tun0 || root.snapshot.htb?.local || ""
                     }
                 }
             }
 
             RowLayout {
                 Layout.fillWidth: true
-
-                StyledText {
-                    text: "CAELESTIA  //  HOME TERMINAL"
-                    font: Tokens.font.body.small
-                    color: Colours.palette.m3onSurfaceVariant
+                spacing: 10
+                Rectangle {
+                    width: 7
+                    height: 7
+                    radius: 3.5
+                    color: root.snapshotStatus === "Live" ? Colours.palette.m3success : Colours.palette.m3onSurfaceVariant
                 }
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
                 StyledText {
-                    text: "CTRL + ← / →  •  ESC TO CLOSE"
-                    font: Tokens.font.body.small
+                    text: root.snapshotStatus.toUpperCase()
                     color: Colours.palette.m3onSurfaceVariant
+                    font.pixelSize: 11
+                    font.letterSpacing: 1.4
+                }
+                Item { Layout.fillWidth: true }
+                StyledText {
+                    text: "ESC   /   CLOSE"
+                    color: Colours.palette.m3onSurfaceVariant
+                    font.pixelSize: 11
+                    font.letterSpacing: 1.5
                 }
             }
         }
