@@ -10,6 +10,7 @@ import json
 import os
 import re
 import signal
+import shutil
 import subprocess
 import sys
 import time
@@ -196,59 +197,94 @@ def read_htb() -> dict[str, str]:
     }
 
 
-def read_firewall() -> dict[str, Any]:
-    # systemctl is-active uses a non-zero exit status for "inactive", while
-    # still returning the state on stdout. Preserve that useful result.
-    service_result = run(["systemctl", "is-active", "nftables.service"], timeout=1.5)
-    service = (
-        service_result.stdout.strip()
-        if service_result is not None and service_result.stdout.strip()
-        else "unknown"
-    )
-    ruleset = output(["nft", "-j", "list", "ruleset"], timeout=2.5)
+def parse_firewall_ruleset(payload: dict[str, Any]) -> dict[str, Any]:
+    """Describe installed hooks and direct rule counts; never infer packet verdicts."""
+    entries = payload.get("nftables")
+    if not isinstance(entries, list):
+        raise ValueError("Invalid nftables response")
 
-    policy_values: dict[str, set[str]] = {}
-    policies: dict[str, str] = {}
+    tables = set()
+    chains = {}
+    counts = {}
     loaded = False
-    active = False
-    readable = False
+    rule_count = 0
 
-    if ruleset is not None:
-        try:
-            payload = json.loads(ruleset)
-            entries = payload.get("nftables", [])
-            readable = True
-            loaded = any(
-                any(key in entry for key in ("table", "chain", "rule", "set"))
-                for entry in entries
-                if isinstance(entry, dict)
-            )
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        loaded |= any(key in entry for key in ("table", "chain", "rule", "set", "map"))
+        table = entry.get("table")
+        if isinstance(table, dict):
+            tables.add((table.get("family"), table.get("name")))
+        chain = entry.get("chain")
+        if isinstance(chain, dict):
+            key = (chain.get("family"), chain.get("table"), chain.get("name"))
+            chains[key] = chain
+        rule = entry.get("rule")
+        if isinstance(rule, dict):
+            key = (rule.get("family"), rule.get("table"), rule.get("chain"))
+            counts[key] = counts.get(key, 0) + 1
+            rule_count += 1
 
-            for entry in entries:
-                chain = entry.get("chain") if isinstance(entry, dict) else None
-                if not isinstance(chain, dict):
-                    continue
-                hook = chain.get("hook")
-                if hook in ("input", "output"):
-                    active = True
-                    policy = chain.get("policy")
-                    if policy:
-                        policy_values.setdefault(hook, set()).add(str(policy).upper())
-        except (ValueError, TypeError, AttributeError):
-            readable = False
+    hooks = {}
+    base_count = 0
+    for key, chain in chains.items():
+        hook = chain.get("hook")
+        if not isinstance(hook, str) or not hook:
+            continue
+        base_count += 1
+        item = hooks.setdefault(hook, {"hook": hook, "chains": 0, "rules": 0, "policies": set()})
+        item["chains"] += 1
+        item["rules"] += counts.get(key, 0)
+        if chain.get("policy"):
+            item["policies"].add(str(chain["policy"]).upper())
 
-    policies = {
-        hook: next(iter(values)) if len(values) == 1 else "MULTIPLE"
-        for hook, values in policy_values.items()
-    }
+    policies = {}
+    graph = []
+    for hook, item in sorted(hooks.items()):
+        values = item.pop("policies")
+        policy = next(iter(values)) if len(values) == 1 else "MULTIPLE" if values else ""
+        policies[hook] = policy
+        graph.append({**item, "policy": policy})
 
     return {
-        "service": service,
-        "readable": readable,
+        "readable": True,
         "loaded": loaded,
-        "active": active,
+        "active": base_count > 0,
+        "table_count": len(tables),
+        "base_chain_count": base_count,
+        "rule_count": rule_count,
         "policies": policies,
+        "hooks": graph,
     }
+
+
+def read_firewall() -> dict[str, Any]:
+    # The kernel ruleset can remain active independently of nftables.service.
+    # A permission error is unknown, never inactive.
+    service_result = run(["systemctl", "is-active", "nftables.service"], timeout=1.5)
+    service = service_result.stdout.strip() if service_result and service_result.stdout.strip() else "unknown"
+    state = {"service": service, "readable": False, "loaded": None,
+             "active": None, "policies": {}, "hooks": [], "error": "Ruleset unavailable"}
+    nft = shutil.which("nft")
+    if not nft:
+        return {**state, "error": "nft executable not found"}
+
+    # Try a normal read first; optionally use an existing narrow sudo permission.
+    # -n ensures that the desktop never requests a password or hangs.
+    args = [nft, "-j", "list", "ruleset"]
+    result = run(args, timeout=2.5)
+    if result is None or result.returncode != 0:
+        sudo = shutil.which("sudo")
+        if sudo:
+            result = run([sudo, "-n", "--", *args], timeout=2.5)
+    if result is None or result.returncode != 0:
+        return {**state, "error": "Kernel ruleset not readable"}
+
+    try:
+        return {"service": service, **parse_firewall_ruleset(json.loads(result.stdout))}
+    except (ValueError, TypeError, AttributeError):
+        return {**state, "error": "Invalid nftables JSON"}
 
 
 def read_containers() -> list[dict[str, str]]:
