@@ -110,7 +110,7 @@ def read_gpu() -> dict[str, Any] | None:
     result = output(
         [
             "nvidia-smi",
-            "--query-gpu=power.draw,temperature.gpu,memory.used,memory.total",
+            "--query-gpu=power.draw,temperature.gpu,memory.used,memory.total,utilization.gpu",
             "--format=csv,noheader,nounits",
         ],
         timeout=3.0,
@@ -125,6 +125,7 @@ def read_gpu() -> dict[str, Any] | None:
             "temperature": int(float(row[1])),
             "memory_used": int(row[2]),
             "memory_total": int(row[3]),
+            "utilization": float(row[4]) if len(row) > 4 and row[4].strip().isdigit() else None,
         }
     except (ValueError, IndexError, StopIteration):
         return None
@@ -197,6 +198,80 @@ def read_htb() -> dict[str, str]:
     }
 
 
+def format_nft(value: Any) -> str:
+    """Render common nft JSON expressions without changing their meaning."""
+    if value is None:
+        return ""
+    if isinstance(value, list):
+        return "{ " + ", ".join(format_nft(v) for v in value) + " }"
+    if not isinstance(value, dict):
+        return str(value)
+    if len(value) != 1:
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    key, arg = next(iter(value.items()))
+    if key == "match" and isinstance(arg, dict):
+        return f"{format_nft(arg.get('left'))} {arg.get('op', '')} {format_nft(arg.get('right'))}"
+    if key == "payload" and isinstance(arg, dict) and "protocol" in arg:
+        return f"{arg['protocol']} {arg.get('field', '')}"
+    if key in ("meta", "ct", "rt", "socket", "fib") and isinstance(arg, dict) and "key" in arg:
+        return f"{key} {arg['key']}"
+    if key == "prefix" and isinstance(arg, dict):
+        return f"{arg.get('addr')}/{arg.get('len')}"
+    if key == "range" and isinstance(arg, list):
+        return "–".join(format_nft(v) for v in arg)
+    if key in ("set", "concat") and isinstance(arg, list):
+        return format_nft(arg) if key == "set" else " . ".join(format_nft(v) for v in arg)
+    if key in ("accept", "drop", "return", "continue", "reject"):
+        return key + (" " + json.dumps(arg, ensure_ascii=False) if arg else "")
+    if key in ("jump", "goto") and isinstance(arg, dict):
+        return f"{key} {arg.get('target', '')}"
+    if key in ("dnat", "snat", "redirect", "masquerade"):
+        if not arg:
+            return key
+        if isinstance(arg, dict):
+            parts = [format_nft(arg.get("addr")), format_nft(arg.get("port"))]
+            target = " : ".join(v for v in parts if v)
+            extra = {k: v for k, v in arg.items() if k not in ("addr", "port")}
+            return key + (" to " + target if target else "") + (" " + json.dumps(extra, ensure_ascii=False) if extra else "")
+    if key == "counter":
+        return "counter"
+    return key + (" " + json.dumps(arg, ensure_ascii=False, separators=(",", ":")) if arg is not None else "")
+
+
+def describe_nft_rule(rule: dict[str, Any]) -> dict[str, Any]:
+    expressions = rule.get("expr", [])
+    if not isinstance(expressions, list):
+        expressions = []
+    kinds = []
+    targets = []
+    conditions = []
+    statements = []
+    for expr in expressions:
+        if not isinstance(expr, dict):
+            statements.append(format_nft(expr))
+            continue
+        if "match" in expr:
+            conditions.append(format_nft(expr))
+            continue
+        statements.append(format_nft(expr))
+        for key in ("accept", "drop", "reject", "dnat", "snat", "redirect", "masquerade", "jump", "goto", "return", "vmap", "queue", "continue"):
+            if key in expr:
+                kinds.append(key)
+                if key in ("jump", "goto") and isinstance(expr[key], dict):
+                    target = expr[key].get("target")
+                    if isinstance(target, str):
+                        targets.append(target)
+    return {
+        "handle": rule.get("handle"),
+        "comment": rule.get("comment", ""),
+        "kind": " / ".join(kinds) if kinds else "observe / other",
+        "conditions": conditions,
+        "statements": statements,
+        "targets": targets,
+        "raw": expressions,
+    }
+
+
 def parse_firewall_ruleset(payload: dict[str, Any]) -> dict[str, Any]:
     """Describe installed hooks and direct rule counts; never infer packet verdicts."""
     entries = payload.get("nftables")
@@ -206,6 +281,7 @@ def parse_firewall_ruleset(payload: dict[str, Any]) -> dict[str, Any]:
     tables = set()
     chains = {}
     counts = {}
+    rule_details = {}
     loaded = False
     rule_count = 0
 
@@ -225,6 +301,7 @@ def parse_firewall_ruleset(payload: dict[str, Any]) -> dict[str, Any]:
             key = (rule.get("family"), rule.get("table"), rule.get("chain"))
             counts[key] = counts.get(key, 0) + 1
             rule_count += 1
+            rule_details.setdefault(key, []).append(describe_nft_rule(rule))
 
     hooks = {}
     base_count = 0
@@ -247,7 +324,16 @@ def parse_firewall_ruleset(payload: dict[str, Any]) -> dict[str, Any]:
         policies[hook] = policy
         graph.append({**item, "policy": policy})
 
+    details = [
+        {"family": key[0], "table": key[1], "name": key[2],
+         "hook": chain.get("hook", ""), "type": chain.get("type", ""),
+         "priority": chain.get("prio"), "policy": chain.get("policy", ""),
+         "rules": rule_details.get(key, [])}
+        for key, chain in chains.items()
+    ]
+
     return {
+        "chains": details,
         "readable": True,
         "loaded": loaded,
         "active": base_count > 0,
@@ -337,6 +423,38 @@ def read_vms() -> list[dict[str, str]]:
     return vms
 
 
+def read_resources() -> dict[str, Any]:
+    result: dict[str, Any] = {"monotonic": time.monotonic(), "cpu_total": None,
+                              "cpu_idle": None, "memory_percent": None,
+                              "rx_bytes": None, "tx_bytes": None}
+    try:
+        fields = [int(x) for x in Path("/proc/stat").read_text().splitlines()[0].split()[1:9]]
+        result["cpu_total"] = sum(fields)
+        result["cpu_idle"] = fields[3] + fields[4]
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        mem = {line.split(":")[0]: int(line.split()[1])
+               for line in Path("/proc/meminfo").read_text().splitlines()}
+        result["memory_percent"] = 100 * (1 - mem["MemAvailable"] / mem["MemTotal"])
+    except (OSError, ValueError, KeyError, IndexError, ZeroDivisionError):
+        pass
+    try:
+        # Keep each interface separate so interface churn never looks like traffic.
+        interfaces = {}
+        for line in Path("/proc/net/dev").read_text().splitlines()[2:]:
+            name, values = line.split(":", 1)
+            name = name.strip()
+            if name == "lo":
+                continue
+            fields = values.split()
+            interfaces[name] = {"rx": int(fields[0]), "tx": int(fields[8])}
+        result["net_counters"] = interfaces
+    except (OSError, ValueError, IndexError):
+        pass
+    return result
+
+
 def snapshot() -> dict[str, Any]:
     network = read_network()
     htb = read_htb()
@@ -347,6 +465,7 @@ def snapshot() -> dict[str, Any]:
 
     return {
         "timestamp": time.time(),
+        "resources": read_resources(),
         "cpu": read_rapl(),
         "gpu": read_gpu(),
         "network": network,

@@ -9,6 +9,8 @@ StyledRect {
     id: root
     required property var firewall
     property bool loaded: false
+    property bool topology: false
+    property string selectedHook: ""
     readonly property bool readable: !!firewall.readable
     readonly property bool hasChains: (firewall.base_chain_count || 0) > 0
     readonly property var hooks: firewall.hooks || []
@@ -43,6 +45,14 @@ StyledRect {
                     color: Colours.palette.m3onSurfaceVariant
                 }
             }
+            StyledRect {
+                implicitWidth: 98
+                implicitHeight: 32
+                radius: 6
+                color: Colours.palette.m3surfaceContainerHigh
+                StyledText { anchors.centerIn: parent; text: root.topology ? "BARS" : "TOPOLOGY" }
+                StateLayer { onClicked: root.topology = !root.topology }
+            }
             Rectangle {
                 implicitWidth: 40
                 implicitHeight: 40
@@ -74,6 +84,7 @@ StyledRect {
 
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Colours.palette.m3outlineVariant }
         StyledText {
+            visible: !root.topology
             text: "RULE DISTRIBUTION  /  NETFILTER HOOKS"
             font.pixelSize: 10
             font.letterSpacing: 1.3
@@ -83,6 +94,7 @@ StyledRect {
             model: root.graphRows
             delegate: ColumnLayout {
                 id: line
+                visible: !root.topology
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: 4
@@ -128,7 +140,21 @@ StyledRect {
                 }
             }
         }
+        FirewallTopology {
+            Layout.fillWidth: true
+            visible: root.topology
+            firewall: root.firewall
+            onInspect: hook => root.selectedHook = hook
+        }
+        FirewallInspector {
+            Layout.fillWidth: true
+            visible: root.topology && root.selectedHook.length > 0
+            firewall: root.firewall
+            selectedHook: root.selectedHook
+            onDismiss: root.selectedHook = ""
+        }
         StyledText {
+            visible: !root.topology
             Layout.fillWidth: true
             text: root.readable ? "Direct rules in hooked chains. Rules in jumped chains are included in the total, not the bars." : root.loaded ? "Cannot inspect kernel rules. Read access is required; service status alone is not proof of filtering." : "Waiting for ruleset snapshot."
             color: Colours.palette.m3onSurfaceVariant
