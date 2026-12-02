@@ -23,12 +23,15 @@ StyledRect {
             : Colours.palette.m3onSurfaceVariant;
     }
 
-    function runAction(kind: string, operation: string, name: string): void {
+    function runAction(kind: string, operation: string, name: string, uri = ""): void {
         if (actionProcess.running || !name)
             return;
 
         lastMessage = operation.toUpperCase() + " " + name;
-        actionProcess.exec(["python3", helperPath, "action", kind, operation, name]);
+        const args = ["python3", helperPath, "action", kind, operation, name];
+        if (kind === "vm")
+            args.push(uri);
+        actionProcess.exec(args);
     }
 
     color: Colours.palette.m3surfaceContainer
@@ -260,9 +263,21 @@ StyledRect {
 
         StyledText {
             visible: (root.snapshot.vms || []).length === 0
-            text: "No virtual machines reported"
+            text: !root.snapshot.vm_connections ? "Checking libvirt connections…" : Object.values(root.snapshot.vm_connections).some(s => s === "ok") ? "No virtual machines on accessible connections" : "Cannot access libvirt connections"
             color: Colours.palette.m3onSurfaceVariant
             font: Tokens.font.body.small
+        }
+
+        Repeater {
+            model: Object.entries(root.snapshot.vm_connections || {}).filter(pair => pair[1] !== "ok")
+            delegate: StyledText {
+                required property var modelData
+                Layout.fillWidth: true
+                text: modelData[0] + ": " + modelData[1]
+                font.pixelSize: 11
+                color: Colours.palette.m3onSurfaceVariant
+                wrapMode: Text.Wrap
+            }
         }
 
         Repeater {
@@ -285,7 +300,7 @@ StyledRect {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: modelData.name
+                        text: modelData.name + "  /  " + (modelData.uri === "qemu:///system" ? "system" : "session")
                         font.family: "monospace"
                         font.pixelSize: 11
                         color: Colours.palette.m3onSurface
@@ -305,20 +320,20 @@ StyledRect {
 
                     ActionChip {
                         label: "START"
-                        enabled: modelData.state !== "running"
-                        onClicked: root.runAction("vm", "start", modelData.name)
+                        enabled: modelData.state === "shut off" || modelData.state === "crashed"
+                        onClicked: root.runAction("vm", "start", modelData.name, modelData.uri)
                     }
 
                     ActionChip {
                         label: "STOP"
                         enabled: modelData.state === "running"
-                        onClicked: root.runAction("vm", "stop", modelData.name)
+                        onClicked: root.runAction("vm", "stop", modelData.name, modelData.uri)
                     }
 
                     ActionChip {
                         label: "RESTART"
                         enabled: modelData.state === "running"
-                        onClicked: root.runAction("vm", "restart", modelData.name)
+                        onClicked: root.runAction("vm", "restart", modelData.name, modelData.uri)
                     }
                 }
             }
