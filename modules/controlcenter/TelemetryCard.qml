@@ -79,10 +79,10 @@ StyledRect {
                 model: [
                     {
                         title: "CPU PACKAGE",
-                        value: root.snapshot.cpu && root.snapshot.cpu.watts !== null
+                        value: typeof root.snapshot.cpu?.watts === "number"
                             ? Number(root.snapshot.cpu.watts).toFixed(1) + " W"
                             : "—",
-                        detail: "Intel RAPL"
+                        detail: root.snapshot.cpu?.status === "permission" ? "Read access required" : root.snapshot.cpu?.status === "sampling" ? "Sampling…" : root.snapshot.cpu?.status === "missing" ? "RAPL unavailable" : root.snapshot.cpu?.status === "error" ? "Read failed" : (root.snapshot.cpu?.source || "Intel RAPL")
                     },
                     {
                         title: "GPU POWER",

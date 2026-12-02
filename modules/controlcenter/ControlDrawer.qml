@@ -230,10 +230,8 @@ StyledWindow {
 
         StyledRect {
             anchors.fill: parent
-            radius: Math.max(20, Tokens.rounding.large)
+            radius: 0
             color: Colours.palette.m3surface
-            border.width: 1
-            border.color: Colours.palette.m3outlineVariant
         }
 
         ColumnLayout {
