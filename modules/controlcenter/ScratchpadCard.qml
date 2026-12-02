@@ -50,9 +50,9 @@ StyledRect {
     }
 
     color: Colours.palette.m3surfaceContainer
-    radius: 2
+    radius: 12
     border.width: 1
-    border.color: Colours.palette.m3outlineVariant
+    border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.7)
 
     implicitHeight: content.implicitHeight + Tokens.padding.large * 2
 
@@ -143,8 +143,9 @@ StyledRect {
             Layout.fillWidth: true
 
             StyledText {
-                text: "03 / PERSISTENT SCRATCHPAD"
-                font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
+                text: "Field notes"
+                font.pixelSize: 21
+                font.weight: Font.Light
                 color: Colours.palette.m3onSurface
             }
 
@@ -164,6 +165,7 @@ StyledRect {
 
             Layout.fillWidth: true
             Layout.preferredHeight: 340
+            Layout.fillHeight: true
             clip: true
 
             TextArea {
@@ -214,7 +216,7 @@ StyledRect {
             StyledRect {
                 implicitWidth: clearText.implicitWidth + Tokens.padding.medium * 2
                 implicitHeight: clearText.implicitHeight + Tokens.padding.small * 2
-                radius: 1
+                radius: 6
                 color: root.clearArmed
                     ? Colours.palette.m3errorContainer
                     : Colours.palette.m3surfaceContainerHigh
@@ -254,7 +256,7 @@ StyledRect {
         }
 
         StyledText {
-            text: "QUICK COMMAND SHELF"
+            text: "Command shelf"
             font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
             color: Colours.palette.m3onSurface
         }
@@ -301,7 +303,7 @@ StyledRect {
 
                     implicitWidth: chipText.implicitWidth + Tokens.padding.medium * 2
                     implicitHeight: chipText.implicitHeight + Tokens.padding.small * 2
-                    radius: 1
+                    radius: 6
                     color: Colours.palette.m3surfaceContainerHigh
                     opacity: available ? 1 : 0.45
 

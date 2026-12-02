@@ -32,9 +32,9 @@ StyledRect {
     }
 
     color: Colours.palette.m3surfaceContainer
-    radius: 2
+    radius: 12
     border.width: 1
-    border.color: Colours.palette.m3outlineVariant
+    border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.7)
 
     implicitHeight: content.implicitHeight + Tokens.padding.large * 2
 
@@ -70,14 +70,15 @@ StyledRect {
         spacing: Tokens.spacing.medium
 
         StyledText {
-            text: "02 / LAB COMMAND DECK"
-            font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
+            text: "Lab operations"
+            font.pixelSize: 21
+            font.weight: Font.Light
             color: Colours.palette.m3onSurface
         }
 
         StyledRect {
             Layout.fillWidth: true
-            radius: 2
+            radius: 6
             color: Colours.palette.m3surfaceContainerHigh
             implicitHeight: targetContent.implicitHeight + Tokens.padding.medium * 2
 
@@ -89,7 +90,7 @@ StyledRect {
                 spacing: Tokens.spacing.small
 
                 StyledText {
-                    text: "ACTIVE HTB TARGET"
+                    text: "ACTIVE TARGET"
                     font: Tokens.font.body.small
                     color: Colours.palette.m3onSurfaceVariant
                 }
@@ -241,7 +242,7 @@ StyledRect {
             Layout.fillWidth: true
 
             StyledText {
-                text: "LIBVIRT VIRTUAL MACHINES"
+                text: "VIRTUAL MACHINES"
                 font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
                 color: Colours.palette.m3onSurface
             }
@@ -342,7 +343,7 @@ StyledRect {
 
         implicitWidth: chipText.implicitWidth + Tokens.padding.medium * 2
         implicitHeight: chipText.implicitHeight + Tokens.padding.small * 2
-        radius: 1
+        radius: 6
         color: Colours.palette.m3surfaceContainerHigh
         opacity: enabled ? 1 : 0.4
 
