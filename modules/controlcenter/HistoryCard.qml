@@ -8,6 +8,7 @@ import qs.services
 StyledRect {
     id: root
     required property var sample
+    property var gpuSample: null
     property bool active: false
     property bool network: false
     property var previous: null
@@ -51,7 +52,7 @@ StyledRect {
                 cpu = Math.max(0, Math.min(100, 100 * (1 - (r.cpu_idle - old.cpu_idle) / (r.cpu_total - old.cpu_total))));
             a = push(a, cpu);
             b = push(b, valid(r.memory_percent) ? r.memory_percent : null);
-            c = push(c, valid(sample.gpu?.utilization) ? sample.gpu.utilization : null);
+            c = push(c, valid(gpuSample?.utilization) ? gpuSample.utilization : null);
         }
     }
     implicitHeight: 220
@@ -67,7 +68,7 @@ StyledRect {
         RowLayout {
             Layout.fillWidth: true
             StyledText { Layout.fillWidth: true; text: root.network ? "Network activity" : "Resource history"; font.pixelSize: 21; font.weight: Font.Light }
-            StyledText { text: "LIVE / 60 SAMPLES"; color: Colours.palette.m3onSurfaceVariant; font.pixelSize: 10; font.letterSpacing: 1 }
+            StyledText { text: "LIVE / 30 SEC"; color: Colours.palette.m3onSurfaceVariant; font.pixelSize: 10; font.letterSpacing: 1 }
         }
         RowLayout {
             Layout.fillWidth: true
@@ -83,6 +84,7 @@ StyledRect {
             readonly property var palette: [Colours.palette.m3primary, Colours.palette.m3tertiary, Colours.palette.m3secondary, Colours.palette.m3outlineVariant]
             readonly property var series: [root.a, root.b, root.c]
             onSeriesChanged: requestPaint()
+            onAvailableChanged: { if (available) requestPaint(); }
             onPaletteChanged: requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
@@ -104,7 +106,7 @@ StyledRect {
                     for (let i = 0; i < values.length; i++) {
                         const v = values[i];
                         if (!root.valid(v)) { pen = false; continue; }
-                        const x = width * (60 - values.length + i) / 59;
+                        const x = width * i / Math.max(1, values.length - 1);
                         const y = height - 2 - (height - 4) * Math.max(0, Math.min(1, v / maximum));
                         if (pen) ctx.lineTo(x,y); else ctx.moveTo(x,y);
                         pen = true;
@@ -115,7 +117,7 @@ StyledRect {
         }
         StyledText {
             Layout.fillWidth: true
-            text: root.network ? "All non-loopback interfaces · virtual traffic may be counted twice" : "Utilization · sample history collected while open"
+            text: root.network ? "All non-loopback interfaces · virtual traffic may be counted twice" : "CPU / RAM: 500 ms · GPU: 1 s · collected while open"
             color: Colours.palette.m3onSurfaceVariant
             font.pixelSize: 10
             wrapMode: Text.Wrap

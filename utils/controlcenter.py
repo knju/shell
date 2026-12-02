@@ -513,6 +513,11 @@ def main() -> int:
         scratchpad.parent.mkdir(parents=True, exist_ok=True)
         scratchpad.touch(exist_ok=True)
         result: dict[str, Any] = {"ok": True, "path": str(scratchpad)}
+    elif args == ["history"]:
+        result = {"resources": read_resources()}
+    elif args == ["gpu-history"]:
+        # Independent from /proc sampling so a slow driver never stalls the graphs.
+        result = {"gpu": read_gpu()}
     elif not args or args == ["snapshot"]:
         result: dict[str, Any] = snapshot()
     elif len(args) == 4 and args[0] == "action":
