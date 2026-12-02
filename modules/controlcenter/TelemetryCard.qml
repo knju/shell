@@ -21,9 +21,9 @@ StyledRect {
     }
 
     color: Colours.palette.m3surfaceContainer
-    radius: 2
+    radius: 12
     border.width: 1
-    border.color: Colours.palette.m3outlineVariant
+    border.color: Qt.alpha(Colours.palette.m3outlineVariant, 0.7)
 
     implicitHeight: content.implicitHeight + Tokens.padding.large * 2
 
@@ -52,8 +52,9 @@ StyledRect {
             Layout.fillWidth: true
 
             StyledText {
-                text: "01 / LIVE TELEMETRY"
-                font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
+                text: "System telemetry"
+                font.pixelSize: 21
+                font.weight: Font.Light
                 color: Colours.palette.m3onSurface
             }
 
@@ -62,7 +63,7 @@ StyledRect {
             }
 
             StyledText {
-                text: "READ ONLY"
+                text: "01 / SYSTEM"
                 font: Tokens.font.body.small
                 color: Colours.palette.m3onSurfaceVariant
             }
@@ -106,8 +107,8 @@ StyledRect {
                     required property var modelData
 
                     Layout.fillWidth: true
-                    implicitHeight: 78
-                    radius: 2
+                    implicitHeight: 90
+                    radius: 6
                     color: Colours.palette.m3surfaceContainerHigh
 
                     ColumnLayout {
@@ -123,7 +124,8 @@ StyledRect {
 
                         StyledText {
                             text: modelData.value
-                            font: Tokens.font.body.large
+                            font.pixelSize: 22
+                            font.weight: Font.Light
                             color: Colours.palette.m3primary
                         }
 
@@ -147,7 +149,7 @@ StyledRect {
             Layout.fillWidth: true
 
             StyledText {
-                text: "NETWORK INTERFACES"
+                text: "Network interfaces"
                 font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
                 color: Colours.palette.m3onSurface
             }
@@ -184,7 +186,7 @@ StyledRect {
                     : ""
 
                 Layout.fillWidth: true
-                spacing: Tokens.spacing.small
+                spacing: 5
 
                 MaterialIcon {
                     text: modelData.vpn ? "vpn_lock" : (modelData.virtual ? "lan" : "wifi")
@@ -202,6 +204,9 @@ StyledRect {
                 }
 
                 StyledText {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    elide: Text.ElideRight
                     text: (modelData.addresses || []).join(", ")
                     font.family: "monospace"
                     font.pixelSize: 11
@@ -211,7 +216,7 @@ StyledRect {
                 StyledRect {
                     implicitWidth: copyText.implicitWidth + Tokens.padding.small * 2
                     implicitHeight: copyText.implicitHeight + Tokens.padding.small
-                    radius: 1
+                    radius: 6
                     color: Colours.palette.m3surfaceContainerHigh
 
                     StateLayer {
@@ -239,80 +244,5 @@ StyledRect {
             }
         }
 
-        StyledRect {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: Colours.palette.m3outlineVariant
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-
-            StyledText {
-                text: "NFTABLES"
-                font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-                color: Colours.palette.m3onSurface
-            }
-
-            Item {
-                Layout.fillWidth: true
-            }
-
-            StyledText {
-                text: root.snapshot.firewall && root.snapshot.firewall.readable
-                    ? (root.snapshot.firewall.active
-                        ? "● RULES ACTIVE"
-                        : (root.snapshot.firewall.service === "active"
-                            ? "● SERVICE ACTIVE / NO BASE CHAINS"
-                            : "● INACTIVE"))
-                    : root.snapshot.firewall && root.snapshot.firewall.service === "active"
-                        ? "● SERVICE ACTIVE / RULES UNKNOWN"
-                        : root.snapshot.firewall && root.snapshot.firewall.service === "inactive"
-                            ? "● INACTIVE"
-                            : "● STATUS UNKNOWN"
-                font: Tokens.font.body.small
-                color: root.snapshot.firewall && root.snapshot.firewall.active
-                    ? Colours.palette.m3success
-                    : root.snapshot.firewall && root.snapshot.firewall.service === "active"
-                        ? Colours.palette.m3tertiary
-                        : Colours.palette.m3onSurfaceVariant
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Tokens.spacing.large
-
-            StyledText {
-                text: "INPUT  " + (
-                    root.snapshot.firewall && root.snapshot.firewall.policies
-                        ? (root.snapshot.firewall.policies.input || "—").toUpperCase()
-                        : "—"
-                )
-                font.family: "monospace"
-                font.pixelSize: 11
-                color: Colours.palette.m3onSurfaceVariant
-            }
-
-            StyledText {
-                text: "OUTPUT  " + (
-                    root.snapshot.firewall && root.snapshot.firewall.policies
-                        ? (root.snapshot.firewall.policies.output || "—").toUpperCase()
-                        : "—"
-                )
-                font.family: "monospace"
-                font.pixelSize: 11
-                color: Colours.palette.m3onSurfaceVariant
-            }
-        }
-
-        StyledText {
-            text: root.snapshot.firewall
-                ? ("nftables.service: " + (root.snapshot.firewall.service || "unknown"))
-                : "Firewall state unavailable"
-            font: Tokens.font.body.small
-            color: Colours.palette.m3onSurfaceVariant
-            wrapMode: Text.Wrap
-        }
     }
 }
