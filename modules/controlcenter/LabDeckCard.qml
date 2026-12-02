@@ -19,8 +19,8 @@ StyledRect {
 
     function stateColour(state: string): color {
         return (state || "").toLowerCase().includes("running")
-            ? "#526347"
-            : "#625f52";
+            ? Colours.palette.m3success
+            : Colours.palette.m3onSurfaceVariant;
     }
 
     function runAction(kind: string, operation: string, name: string): void {
@@ -31,10 +31,10 @@ StyledRect {
         actionProcess.exec(["python3", helperPath, "action", kind, operation, name]);
     }
 
-    color: "#e6e1ce"
+    color: Colours.palette.m3surfaceContainer
     radius: 2
     border.width: 1
-    border.color: "#a09a85"
+    border.color: Colours.palette.m3outlineVariant
 
     implicitHeight: content.implicitHeight + Tokens.padding.large * 2
 
@@ -72,13 +72,13 @@ StyledRect {
         StyledText {
             text: "02 / LAB COMMAND DECK"
             font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-            color: "#38372f"
+            color: Colours.palette.m3onSurface
         }
 
         StyledRect {
             Layout.fillWidth: true
             radius: 2
-            color: "#cbc5ae"
+            color: Colours.palette.m3surfaceContainerHigh
             implicitHeight: targetContent.implicitHeight + Tokens.padding.medium * 2
 
             ColumnLayout {
@@ -91,7 +91,7 @@ StyledRect {
                 StyledText {
                     text: "ACTIVE HTB TARGET"
                     font: Tokens.font.body.small
-                    color: "#625f52"
+                    color: Colours.palette.m3onSurfaceVariant
                 }
 
                 ColumnLayout {
@@ -105,14 +105,14 @@ StyledRect {
                             text: root.snapshot.htb ? (root.snapshot.htb.target || "NO TARGET") : "NO TARGET"
                             font.family: "monospace"
                             font.pixelSize: 16
-                            color: "#9b493c"
+                            color: Colours.palette.m3error
                         }
 
                         StyledText {
                             visible: !!(root.snapshot.htb && root.snapshot.htb.hostname)
                             text: root.snapshot.htb ? (root.snapshot.htb.hostname || "") : ""
                             font: Tokens.font.body.small
-                            color: "#625f52"
+                            color: Colours.palette.m3onSurfaceVariant
                         }
 
                         StyledText {
@@ -121,7 +121,7 @@ StyledRect {
                                 : (root.snapshot.htb ? (root.snapshot.htb.local || "TUN0 NOT CONNECTED") : "TUN0 NOT CONNECTED")
                             font.family: "monospace"
                             font.pixelSize: 11
-                            color: "#526347"
+                            color: Colours.palette.m3success
                         }
                     }
 
@@ -151,7 +151,7 @@ StyledRect {
             StyledText {
                 text: "PODMAN CONTAINERS"
                 font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-                color: "#38372f"
+                color: Colours.palette.m3onSurface
             }
 
             Item {
@@ -161,14 +161,14 @@ StyledRect {
             StyledText {
                 text: (root.snapshot.containers || []).length + " TOTAL"
                 font: Tokens.font.body.small
-                color: "#625f52"
+                color: Colours.palette.m3onSurfaceVariant
             }
         }
 
         StyledText {
             visible: (root.snapshot.containers || []).length === 0
             text: "No containers reported"
-            color: "#625f52"
+            color: Colours.palette.m3onSurfaceVariant
             font: Tokens.font.body.small
         }
 
@@ -195,7 +195,7 @@ StyledRect {
                         text: modelData.name
                         font.family: "monospace"
                         font.pixelSize: 11
-                        color: "#38372f"
+                        color: Colours.palette.m3onSurface
                         elide: Text.ElideRight
                     }
 
@@ -234,7 +234,7 @@ StyledRect {
         StyledRect {
             Layout.fillWidth: true
             implicitHeight: 1
-            color: "#a09a85"
+            color: Colours.palette.m3outlineVariant
         }
 
         RowLayout {
@@ -243,7 +243,7 @@ StyledRect {
             StyledText {
                 text: "LIBVIRT VIRTUAL MACHINES"
                 font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-                color: "#38372f"
+                color: Colours.palette.m3onSurface
             }
 
             Item {
@@ -253,14 +253,14 @@ StyledRect {
             StyledText {
                 text: (root.snapshot.vms || []).length + " TOTAL"
                 font: Tokens.font.body.small
-                color: "#625f52"
+                color: Colours.palette.m3onSurfaceVariant
             }
         }
 
         StyledText {
             visible: (root.snapshot.vms || []).length === 0
             text: "No virtual machines reported"
-            color: "#625f52"
+            color: Colours.palette.m3onSurfaceVariant
             font: Tokens.font.body.small
         }
 
@@ -287,7 +287,7 @@ StyledRect {
                         text: modelData.name
                         font.family: "monospace"
                         font.pixelSize: 11
-                        color: "#38372f"
+                        color: Colours.palette.m3onSurface
                         elide: Text.ElideRight
                     }
 
@@ -328,7 +328,7 @@ StyledRect {
             Layout.fillWidth: true
             text: root.lastMessage
             font: Tokens.font.body.small
-            color: "#625f52"
+            color: Colours.palette.m3onSurfaceVariant
             wrapMode: Text.Wrap
         }
     }
@@ -343,11 +343,11 @@ StyledRect {
         implicitWidth: chipText.implicitWidth + Tokens.padding.medium * 2
         implicitHeight: chipText.implicitHeight + Tokens.padding.small * 2
         radius: 1
-        color: "#cbc5ae"
+        color: Colours.palette.m3surfaceContainerHigh
         opacity: enabled ? 1 : 0.4
 
         StateLayer {
-            color: "#38372f"
+            color: Colours.palette.m3onSurface
             disabled: !chip.enabled
             onClicked: chip.clicked()
         }
@@ -358,7 +358,7 @@ StyledRect {
             anchors.centerIn: parent
             text: chip.label
             font: Tokens.font.body.small
-            color: "#38372f"
+            color: Colours.palette.m3onSurface
         }
     }
 }

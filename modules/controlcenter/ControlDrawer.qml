@@ -21,6 +21,7 @@ StyledWindow {
     readonly property string helperPath: Quickshell.shellPath("utils/controlcenter.py")
 
     property bool closing: false
+    property int page: 0
     property string snapshotStatus: "AWAITING LINK"
     property int generation: 0
     property int requestGeneration: -1
@@ -71,11 +72,12 @@ StyledWindow {
 
         if (opened) {
             closing = false;
+            page = 0;
             Qt.callLater(() => {
                 if (!opened)
                     return;
                 refresh();
-                scratchpad.forceEditorFocus();
+                movingPanel.forceActiveFocus();
             });
         } else {
             if (snapshotProcess.running)
@@ -151,9 +153,21 @@ StyledWindow {
         onActivated: root.close()
     }
 
+    Shortcut {
+        sequence: "Ctrl+Right"
+        enabled: root.opened
+        onActivated: root.page = (root.page + 1) % 4
+    }
+    Shortcut {
+        sequence: "Ctrl+Left"
+        enabled: root.opened
+        onActivated: root.page = (root.page + 3) % 4
+    }
+
     Item {
         id: movingPanel
 
+        focus: true
         width: parent.width
         height: parent.height
         y: root.opened ? 0 : -height
@@ -181,10 +195,10 @@ StyledWindow {
 
         StyledRect {
             anchors.fill: parent
-            color: "#d7d2bd"
+            color: Colours.palette.m3surface
             radius: 2
             border.width: 1
-            border.color: "#a09a85"
+            border.color: Colours.palette.m3outlineVariant
         }
 
         ColumnLayout {
@@ -206,13 +220,13 @@ StyledWindow {
                         font.pixelSize: 28
                         font.weight: Font.DemiBold
                         font.letterSpacing: 3
-                        color: "#38372f"
+                        color: Colours.palette.m3onSurface
                     }
 
                     StyledText {
-                        text: "01 SYSTEM     /     02 LAB     /     03 ARCHIVE"
+                        text: "DESKTOP / COMMAND DECK"
                         font: Tokens.font.body.small
-                        color: "#625f52"
+                        color: Colours.palette.m3onSurfaceVariant
                     }
                 }
 
@@ -222,7 +236,7 @@ StyledWindow {
                     text: root.snapshotStatus
                     font.family: "monospace"
                     font.pixelSize: 12
-                    color: "#625f52"
+                    color: Colours.palette.m3onSurfaceVariant
                     Layout.maximumWidth: 300
                     elide: Text.ElideRight
                 }
@@ -231,10 +245,10 @@ StyledWindow {
                     implicitWidth: closeIcon.implicitWidth + Tokens.padding.medium * 2
                     implicitHeight: closeIcon.implicitHeight + Tokens.padding.medium
                     radius: 1
-                    color: "#cbc5ae"
+                    color: Colours.palette.m3surfaceContainerHigh
 
                     StateLayer {
-                        color: "#38372f"
+                        color: Colours.palette.m3onSurface
                         onClicked: root.close()
                     }
 
@@ -243,7 +257,7 @@ StyledWindow {
 
                         anchors.centerIn: parent
                         text: "close"
-                        color: "#38372f"
+                        color: Colours.palette.m3onSurface
                     }
                 }
             }
@@ -251,7 +265,30 @@ StyledWindow {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 5
-                color: "#575547"
+                color: Colours.palette.m3primary
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Repeater {
+                    model: ["01  HOME", "02  SYSTEM", "03  LAB", "04  NOTES"]
+                    delegate: Rectangle {
+                        id: tab
+                        required property int index
+                        required property string modelData
+                        Layout.fillWidth: true
+                        implicitHeight: 40
+                        color: root.page === index ? Colours.palette.m3primary : Colours.palette.m3surfaceContainerHigh
+                        StyledText {
+                            anchors.centerIn: parent
+                            text: tab.modelData
+                            font.letterSpacing: 1.5
+                            color: root.page === tab.index ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                        }
+                        StateLayer { color: Colours.palette.m3onSurface; onClicked: root.page = tab.index }
+                    }
+                }
             }
 
             Flickable {
@@ -274,7 +311,17 @@ StyledWindow {
                     columnSpacing: 14
                     rowSpacing: 14
 
+                    HomeCard {
+                        visible: root.page === 0
+                        Layout.fillWidth: true
+                        Layout.columnSpan: cards.columns
+                        screen: root.screen
+                        onNavigate: page => root.page = page
+                    }
+
                     TelemetryCard {
+                        visible: root.page === 1
+                        Layout.columnSpan: cards.columns
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         Layout.alignment: Qt.AlignTop
@@ -283,6 +330,8 @@ StyledWindow {
                     }
 
                     LabDeckCard {
+                        visible: root.page === 2
+                        Layout.columnSpan: cards.columns
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         Layout.alignment: Qt.AlignTop
@@ -293,12 +342,14 @@ StyledWindow {
                     }
 
                     ScratchpadCard {
+                        visible: root.page === 3
+                        Layout.columnSpan: cards.columns
                         id: scratchpad
 
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         Layout.alignment: Qt.AlignTop
-                        active: root.opened
+                        active: root.opened && root.page === 3
                         tun0: root.snapshot.network
                             ? (root.snapshot.network.tun0 || root.snapshot.htb.local || "")
                             : (root.snapshot.htb.local || "")
@@ -312,7 +363,7 @@ StyledWindow {
                 StyledText {
                     text: "CAELESTIA  //  HOME TERMINAL"
                     font: Tokens.font.body.small
-                    color: "#625f52"
+                    color: Colours.palette.m3onSurfaceVariant
                 }
 
                 Item {
@@ -320,9 +371,9 @@ StyledWindow {
                 }
 
                 StyledText {
-                    text: "ESC TO CLOSE"
+                    text: "CTRL + ← / →  •  ESC TO CLOSE"
                     font: Tokens.font.body.small
-                    color: "#625f52"
+                    color: Colours.palette.m3onSurfaceVariant
                 }
             }
         }

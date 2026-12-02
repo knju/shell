@@ -20,10 +20,10 @@ StyledRect {
         copiedTimer.restart();
     }
 
-    color: "#e6e1ce"
+    color: Colours.palette.m3surfaceContainer
     radius: 2
     border.width: 1
-    border.color: "#a09a85"
+    border.color: Colours.palette.m3outlineVariant
 
     implicitHeight: content.implicitHeight + Tokens.padding.large * 2
 
@@ -54,7 +54,7 @@ StyledRect {
             StyledText {
                 text: "01 / LIVE TELEMETRY"
                 font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-                color: "#38372f"
+                color: Colours.palette.m3onSurface
             }
 
             Item {
@@ -64,7 +64,7 @@ StyledRect {
             StyledText {
                 text: "READ ONLY"
                 font: Tokens.font.body.small
-                color: "#625f52"
+                color: Colours.palette.m3onSurfaceVariant
             }
         }
 
@@ -108,7 +108,7 @@ StyledRect {
                     Layout.fillWidth: true
                     implicitHeight: 78
                     radius: 2
-                    color: "#cbc5ae"
+                    color: Colours.palette.m3surfaceContainerHigh
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -118,19 +118,19 @@ StyledRect {
                         StyledText {
                             text: modelData.title
                             font: Tokens.font.body.small
-                            color: "#625f52"
+                            color: Colours.palette.m3onSurfaceVariant
                         }
 
                         StyledText {
                             text: modelData.value
                             font: Tokens.font.body.large
-                            color: "#555b3e"
+                            color: Colours.palette.m3primary
                         }
 
                         StyledText {
                             text: modelData.detail
                             font: Tokens.font.body.small
-                            color: "#625f52"
+                            color: Colours.palette.m3onSurfaceVariant
                         }
                     }
                 }
@@ -140,7 +140,7 @@ StyledRect {
         StyledRect {
             Layout.fillWidth: true
             implicitHeight: 1
-            color: "#a09a85"
+            color: Colours.palette.m3outlineVariant
         }
 
         RowLayout {
@@ -149,7 +149,7 @@ StyledRect {
             StyledText {
                 text: "NETWORK INTERFACES"
                 font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-                color: "#38372f"
+                color: Colours.palette.m3onSurface
             }
 
             Item {
@@ -159,7 +159,7 @@ StyledRect {
             StyledText {
                 text: "IPv4"
                 font: Tokens.font.body.small
-                color: "#625f52"
+                color: Colours.palette.m3onSurfaceVariant
             }
         }
 
@@ -167,7 +167,7 @@ StyledRect {
             visible: !root.snapshot.network || (root.snapshot.network.interfaces || []).length === 0
             text: "NO ACTIVE IPv4 INTERFACES / AWAITING DATA"
             font: Tokens.font.body.small
-            color: "#625f52"
+            color: Colours.palette.m3onSurfaceVariant
             Layout.fillWidth: true
             wrapMode: Text.Wrap
         }
@@ -188,13 +188,13 @@ StyledRect {
 
                 MaterialIcon {
                     text: modelData.vpn ? "vpn_lock" : (modelData.virtual ? "lan" : "wifi")
-                    color: modelData.vpn ? "#555b3e" : "#625f52"
+                    color: modelData.vpn ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                 }
 
                 StyledText {
                     text: modelData.name
                     font: Tokens.font.body.small
-                    color: "#38372f"
+                    color: Colours.palette.m3onSurface
                 }
 
                 Item {
@@ -205,17 +205,17 @@ StyledRect {
                     text: (modelData.addresses || []).join(", ")
                     font.family: "monospace"
                     font.pixelSize: 11
-                    color: "#625f52"
+                    color: Colours.palette.m3onSurfaceVariant
                 }
 
                 StyledRect {
                     implicitWidth: copyText.implicitWidth + Tokens.padding.small * 2
                     implicitHeight: copyText.implicitHeight + Tokens.padding.small
                     radius: 1
-                    color: "#cbc5ae"
+                    color: Colours.palette.m3surfaceContainerHigh
 
                     StateLayer {
-                        color: "#38372f"
+                        color: Colours.palette.m3onSurface
                         disabled: !modelData.addresses || modelData.addresses.length === 0
                         onClicked: {
                             if (modelData.addresses && modelData.addresses.length > 0)
@@ -232,8 +232,8 @@ StyledRect {
                             : "COPY"
                         font: Tokens.font.body.small
                         color: root.copiedValue.length > 0 && root.copiedValue === interfaceRow.firstAddress
-                            ? "#555b3e"
-                            : "#38372f"
+                            ? Colours.palette.m3primary
+                            : Colours.palette.m3onSurface
                     }
                 }
             }
@@ -242,7 +242,7 @@ StyledRect {
         StyledRect {
             Layout.fillWidth: true
             implicitHeight: 1
-            color: "#a09a85"
+            color: Colours.palette.m3outlineVariant
         }
 
         RowLayout {
@@ -251,7 +251,7 @@ StyledRect {
             StyledText {
                 text: "NFTABLES"
                 font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-                color: "#38372f"
+                color: Colours.palette.m3onSurface
             }
 
             Item {
@@ -272,10 +272,10 @@ StyledRect {
                             : "● STATUS UNKNOWN"
                 font: Tokens.font.body.small
                 color: root.snapshot.firewall && root.snapshot.firewall.active
-                    ? "#526347"
+                    ? Colours.palette.m3success
                     : root.snapshot.firewall && root.snapshot.firewall.service === "active"
-                        ? "#78643f"
-                        : "#625f52"
+                        ? Colours.palette.m3tertiary
+                        : Colours.palette.m3onSurfaceVariant
             }
         }
 
@@ -291,7 +291,7 @@ StyledRect {
                 )
                 font.family: "monospace"
                 font.pixelSize: 11
-                color: "#625f52"
+                color: Colours.palette.m3onSurfaceVariant
             }
 
             StyledText {
@@ -302,7 +302,7 @@ StyledRect {
                 )
                 font.family: "monospace"
                 font.pixelSize: 11
-                color: "#625f52"
+                color: Colours.palette.m3onSurfaceVariant
             }
         }
 
@@ -311,7 +311,7 @@ StyledRect {
                 ? ("nftables.service: " + (root.snapshot.firewall.service || "unknown"))
                 : "Firewall state unavailable"
             font: Tokens.font.body.small
-            color: "#625f52"
+            color: Colours.palette.m3onSurfaceVariant
             wrapMode: Text.Wrap
         }
     }
