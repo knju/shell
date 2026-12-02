@@ -36,21 +36,23 @@ Item {
             columns: 3
             columnSpacing: 6
             rowSpacing: 6
-            Node { Layout.column: 1; Layout.fillWidth: true; title: "Network"; detail: "Ingress"; symbol: "public"; clickable: false }
-            Arrow { Layout.column: 1; Layout.fillWidth: true; label: "↓" }
-            Node { Layout.column: 1; Layout.fillWidth: true; title: "Prerouting"; detail: root.summary("prerouting"); symbol: "alt_route"; onClicked: root.inspect("prerouting") }
-            Arrow { Layout.column: 0; Layout.fillWidth: true; label: "↙" }
-            Arrow { Layout.column: 1; Layout.fillWidth: true; label: "↓" }
-            Node { Layout.column: 0; Layout.fillWidth: true; title: "Input"; detail: root.summary("input"); symbol: "south_west"; onClicked: root.inspect("input") }
-            Node { Layout.column: 1; Layout.fillWidth: true; title: "Forward"; detail: root.summary("forward"); symbol: "swap_horiz"; onClicked: root.inspect("forward") }
-            Node { Layout.column: 2; Layout.fillWidth: true; title: "Output"; detail: root.summary("output"); symbol: "north_east"; onClicked: root.inspect("output") }
-            Arrow { Layout.column: 0; Layout.fillWidth: true; label: "↓" }
-            Arrow { Layout.column: 1; Layout.fillWidth: true; label: "↓" }
-            Arrow { Layout.column: 2; Layout.fillWidth: true; label: "↓" }
-            Node { Layout.column: 0; Layout.fillWidth: true; title: "Local host"; detail: "Destination"; symbol: "computer"; clickable: false }
-            Node { Layout.column: 1; Layout.columnSpan: 2; Layout.fillWidth: true; title: "Postrouting"; detail: root.summary("postrouting"); symbol: "alt_route"; onClicked: root.inspect("postrouting") }
-            Arrow { Layout.column: 1; Layout.columnSpan: 2; Layout.fillWidth: true; label: "↓" }
-            Node { Layout.column: 1; Layout.columnSpan: 2; Layout.fillWidth: true; title: "Network"; detail: "Egress"; symbol: "public"; clickable: false }
+            Node { Layout.row: 0; Layout.column: 1; Layout.fillWidth: true; title: "Network"; detail: "Ingress"; symbol: "public"; clickable: false }
+            Arrow { Layout.row: 1; Layout.column: 1; Layout.fillWidth: true; label: "↓" }
+            Node { Layout.row: 2; Layout.column: 1; Layout.fillWidth: true; title: "Prerouting"; detail: root.summary("prerouting"); symbol: "alt_route"; onClicked: root.inspect("prerouting") }
+            Arrow { Layout.row: 3; Layout.column: 0; Layout.fillWidth: true; label: "↙" }
+            Arrow { Layout.row: 3; Layout.column: 1; Layout.fillWidth: true; label: "↓" }
+            Node { Layout.row: 4; Layout.column: 0; Layout.fillWidth: true; title: "Input"; detail: root.summary("input"); symbol: "south_west"; onClicked: root.inspect("input") }
+            Node { Layout.row: 4; Layout.column: 1; Layout.fillWidth: true; title: "Forward"; detail: root.summary("forward"); symbol: "swap_horiz"; onClicked: root.inspect("forward") }
+            Node { Layout.row: 2; Layout.column: 2; Layout.fillWidth: true; title: "Local host"; detail: "Origin"; symbol: "computer"; clickable: false }
+            Arrow { Layout.row: 3; Layout.column: 2; Layout.fillWidth: true; label: "↓" }
+            Node { Layout.row: 4; Layout.column: 2; Layout.fillWidth: true; title: "Output"; detail: root.summary("output"); symbol: "north_east"; onClicked: root.inspect("output") }
+            Arrow { Layout.row: 5; Layout.column: 0; Layout.fillWidth: true; label: "↓" }
+            Arrow { Layout.row: 5; Layout.column: 1; Layout.fillWidth: true; label: "↓" }
+            Arrow { Layout.row: 5; Layout.column: 2; Layout.fillWidth: true; label: "↓" }
+            Node { Layout.row: 6; Layout.column: 0; Layout.fillWidth: true; title: "Local host"; detail: "Destination"; symbol: "computer"; clickable: false }
+            Node { Layout.row: 6; Layout.column: 1; Layout.columnSpan: 2; Layout.fillWidth: true; title: "Postrouting"; detail: root.summary("postrouting"); symbol: "alt_route"; onClicked: root.inspect("postrouting") }
+            Arrow { Layout.row: 7; Layout.column: 1; Layout.columnSpan: 2; Layout.fillWidth: true; label: "↓" }
+            Node { Layout.row: 8; Layout.column: 1; Layout.columnSpan: 2; Layout.fillWidth: true; title: "Network"; detail: "Egress"; symbol: "public"; clickable: false }
         }
         // Extra hooks (ingress, egress, bridge, etc.) remain accessible.
         Flow {
@@ -88,9 +90,10 @@ Item {
     }
 
     component Arrow: Item {
+        id: arrow
         required property string label
         implicitHeight: 13
-        StyledText { anchors.centerIn: parent; text: parent.label; color: Colours.palette.m3primary; font.pixelSize: 14 }
+        StyledText { anchors.centerIn: parent; text: arrow.label; color: Colours.palette.m3primary; font.pixelSize: 14 }
     }
 
     component Node: StyledRect {

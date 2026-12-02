@@ -95,7 +95,7 @@ StyledRect {
                     const y = 2 + i * (height-4)/4;
                     ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(width,y); ctx.stroke();
                 }
-                const maximum = root.network ? Math.max(1024, ...root.a.filter(root.valid), ...root.b.filter(root.valid)) : 100;
+                const maximum = root.network ? Math.max(1024, ...root.a.filter(v => root.valid(v)), ...root.b.filter(v => root.valid(v))) : 100;
                 for (let j = 0; j < (root.network ? 2 : 3); j++) {
                     const values = series[j];
                     ctx.strokeStyle = palette[j]; ctx.lineWidth = 1.8;
