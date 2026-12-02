@@ -11,6 +11,14 @@ StyledRect {
     property bool loaded: false
     property bool topology: false
     property string selectedHook: ""
+    property var inspectedFirewall: ({})
+
+    function inspectHook(hook: string): void {
+        if (!readable)
+            return;
+        inspectedFirewall = firewall;
+        selectedHook = hook;
+    }
     readonly property bool readable: !!firewall.readable
     readonly property bool hasChains: (firewall.base_chain_count || 0) > 0
     readonly property var hooks: firewall.hooks || []
@@ -144,12 +152,12 @@ StyledRect {
             Layout.fillWidth: true
             visible: root.topology
             firewall: root.firewall
-            onInspect: hook => root.selectedHook = hook
+            onInspect: hook => root.inspectHook(hook)
         }
         FirewallInspector {
             Layout.fillWidth: true
             visible: root.topology && root.selectedHook.length > 0
-            firewall: root.firewall
+            firewall: root.inspectedFirewall
             selectedHook: root.selectedHook
             onDismiss: root.selectedHook = ""
         }

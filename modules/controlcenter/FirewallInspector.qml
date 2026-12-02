@@ -56,7 +56,7 @@ StyledRect {
         }
         StyledText {
             Layout.fillWidth: true
-            text: "Ordered statements · matching rules only; later chains may change the result. Select a rule to expand its original expressions."
+            text: "Snapshot at selection · ordered statements; later chains may change the result. Select a rule to expand its original expressions."
             color: Colours.palette.m3onSurfaceVariant
             font.pixelSize: 10
             wrapMode: Text.Wrap
@@ -143,7 +143,7 @@ StyledRect {
                                     StyledText {
                                         Layout.fillWidth: true
                                         visible: rule.expanded
-                                        text: JSON.stringify(rule.modelData.raw, null, 2)
+                                        text: (rule.modelData.comment ? rule.modelData.comment + "\n\n" : "") + JSON.stringify(rule.modelData.raw, null, 2)
                                         font.family: "monospace"
                                         font.pixelSize: 10
                                         wrapMode: Text.WrapAnywhere
