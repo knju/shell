@@ -11,7 +11,7 @@ import qs.services
 StyledRect {
     id: root
 
-    property var data: ({})
+    property var snapshot: ({})
     required property string helperPath
     property string lastMessage: ""
 
@@ -19,8 +19,8 @@ StyledRect {
 
     function stateColour(state: string): color {
         return (state || "").toLowerCase().includes("running")
-            ? Colours.palette.m3success
-            : Colours.palette.m3onSurfaceVariant;
+            ? "#526347"
+            : "#625f52";
     }
 
     function runAction(kind: string, operation: string, name: string): void {
@@ -31,10 +31,10 @@ StyledRect {
         actionProcess.exec(["python3", helperPath, "action", kind, operation, name]);
     }
 
-    color: Colours.palette.m3surfaceContainer
-    radius: Tokens.rounding.large
+    color: "#e6e1ce"
+    radius: 2
     border.width: 1
-    border.color: Colours.palette.m3outlineVariant
+    border.color: "#a09a85"
 
     implicitHeight: content.implicitHeight + Tokens.padding.large * 2
 
@@ -72,13 +72,13 @@ StyledRect {
         StyledText {
             text: "02 / LAB COMMAND DECK"
             font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-            color: Colours.palette.m3onSurface
+            color: "#38372f"
         }
 
         StyledRect {
             Layout.fillWidth: true
-            radius: Tokens.rounding.large
-            color: Colours.palette.m3surfaceContainerHigh
+            radius: 2
+            color: "#cbc5ae"
             implicitHeight: targetContent.implicitHeight + Tokens.padding.medium * 2
 
             ColumnLayout {
@@ -91,10 +91,10 @@ StyledRect {
                 StyledText {
                     text: "ACTIVE HTB TARGET"
                     font: Tokens.font.body.small
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: "#625f52"
                 }
 
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
 
                     ColumnLayout {
@@ -102,43 +102,43 @@ StyledRect {
                         spacing: Tokens.spacing.extraSmall
 
                         StyledText {
-                            text: root.data.htb ? (root.data.htb.target || "NO TARGET") : "NO TARGET"
+                            text: root.snapshot.htb ? (root.snapshot.htb.target || "NO TARGET") : "NO TARGET"
                             font.family: "monospace"
                             font.pixelSize: 16
-                            color: Colours.palette.m3error
+                            color: "#9b493c"
                         }
 
                         StyledText {
-                            visible: !!(root.data.htb && root.data.htb.hostname)
-                            text: root.data.htb ? (root.data.htb.hostname || "") : ""
+                            visible: !!(root.snapshot.htb && root.snapshot.htb.hostname)
+                            text: root.snapshot.htb ? (root.snapshot.htb.hostname || "") : ""
                             font: Tokens.font.body.small
-                            color: Colours.palette.m3onSurfaceVariant
+                            color: "#625f52"
                         }
 
                         StyledText {
-                            text: root.data.network && root.data.network.tun0
-                                ? root.data.network.tun0
-                                : (root.data.htb ? (root.data.htb.local || "TUN0 NOT CONNECTED") : "TUN0 NOT CONNECTED")
+                            text: root.snapshot.network && root.snapshot.network.tun0
+                                ? root.snapshot.network.tun0
+                                : (root.snapshot.htb ? (root.snapshot.htb.local || "TUN0 NOT CONNECTED") : "TUN0 NOT CONNECTED")
                             font.family: "monospace"
                             font.pixelSize: 11
-                            color: Colours.palette.m3success
+                            color: "#526347"
                         }
                     }
 
                     ActionChip {
                         label: "COPY TARGET"
-                        enabled: !!(root.data.htb && root.data.htb.target)
-                        onClicked: Quickshell.execDetached(["wl-copy", root.data.htb.target])
+                        enabled: !!(root.snapshot.htb && root.snapshot.htb.target)
+                        onClicked: Quickshell.execDetached(["wl-copy", root.snapshot.htb.target])
                     }
 
                     ActionChip {
                         label: "COPY TUN0"
-                        enabled: !!((root.data.network && root.data.network.tun0) || (root.data.htb && root.data.htb.local))
+                        enabled: !!((root.snapshot.network && root.snapshot.network.tun0) || (root.snapshot.htb && root.snapshot.htb.local))
                         onClicked: Quickshell.execDetached([
                             "wl-copy",
-                            (root.data.network && root.data.network.tun0)
-                                ? root.data.network.tun0
-                                : root.data.htb.local
+                            (root.snapshot.network && root.snapshot.network.tun0)
+                                ? root.snapshot.network.tun0
+                                : root.snapshot.htb.local
                         ])
                     }
                 }
@@ -151,7 +151,7 @@ StyledRect {
             StyledText {
                 text: "PODMAN CONTAINERS"
                 font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-                color: Colours.palette.m3onSurface
+                color: "#38372f"
             }
 
             Item {
@@ -159,14 +159,21 @@ StyledRect {
             }
 
             StyledText {
-                text: (root.data.containers || []).length + " TOTAL"
+                text: (root.snapshot.containers || []).length + " TOTAL"
                 font: Tokens.font.body.small
-                color: Colours.palette.m3onSurfaceVariant
+                color: "#625f52"
             }
         }
 
+        StyledText {
+            visible: (root.snapshot.containers || []).length === 0
+            text: "No containers reported"
+            color: "#625f52"
+            font: Tokens.font.body.small
+        }
+
         Repeater {
-            model: root.data.containers || []
+            model: root.snapshot.containers || []
 
             delegate: ColumnLayout {
                 required property var modelData
@@ -188,7 +195,7 @@ StyledRect {
                         text: modelData.name
                         font.family: "monospace"
                         font.pixelSize: 11
-                        color: Colours.palette.m3onSurface
+                        color: "#38372f"
                         elide: Text.ElideRight
                     }
 
@@ -227,7 +234,7 @@ StyledRect {
         StyledRect {
             Layout.fillWidth: true
             implicitHeight: 1
-            color: Colours.palette.m3outlineVariant
+            color: "#a09a85"
         }
 
         RowLayout {
@@ -236,7 +243,7 @@ StyledRect {
             StyledText {
                 text: "LIBVIRT VIRTUAL MACHINES"
                 font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-                color: Colours.palette.m3onSurface
+                color: "#38372f"
             }
 
             Item {
@@ -244,14 +251,21 @@ StyledRect {
             }
 
             StyledText {
-                text: (root.data.vms || []).length + " TOTAL"
+                text: (root.snapshot.vms || []).length + " TOTAL"
                 font: Tokens.font.body.small
-                color: Colours.palette.m3onSurfaceVariant
+                color: "#625f52"
             }
         }
 
+        StyledText {
+            visible: (root.snapshot.vms || []).length === 0
+            text: "No virtual machines reported"
+            color: "#625f52"
+            font: Tokens.font.body.small
+        }
+
         Repeater {
-            model: root.data.vms || []
+            model: root.snapshot.vms || []
 
             delegate: ColumnLayout {
                 required property var modelData
@@ -273,7 +287,7 @@ StyledRect {
                         text: modelData.name
                         font.family: "monospace"
                         font.pixelSize: 11
-                        color: Colours.palette.m3onSurface
+                        color: "#38372f"
                         elide: Text.ElideRight
                     }
 
@@ -314,7 +328,7 @@ StyledRect {
             Layout.fillWidth: true
             text: root.lastMessage
             font: Tokens.font.body.small
-            color: Colours.palette.m3onSurfaceVariant
+            color: "#625f52"
             wrapMode: Text.Wrap
         }
     }
@@ -328,12 +342,12 @@ StyledRect {
 
         implicitWidth: chipText.implicitWidth + Tokens.padding.medium * 2
         implicitHeight: chipText.implicitHeight + Tokens.padding.small * 2
-        radius: Tokens.rounding.full
-        color: Colours.palette.m3surfaceContainerHigh
+        radius: 1
+        color: "#cbc5ae"
         opacity: enabled ? 1 : 0.4
 
         StateLayer {
-            color: Colours.palette.m3onSurface
+            color: "#38372f"
             disabled: !chip.enabled
             onClicked: chip.clicked()
         }
@@ -344,7 +358,7 @@ StyledRect {
             anchors.centerIn: parent
             text: chip.label
             font: Tokens.font.body.small
-            color: Colours.palette.m3onSurface
+            color: "#38372f"
         }
     }
 }

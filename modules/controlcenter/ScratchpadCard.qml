@@ -49,10 +49,10 @@ StyledRect {
         copiedTimer.restart();
     }
 
-    color: Colours.palette.m3surfaceContainer
-    radius: Tokens.rounding.large
+    color: "#e6e1ce"
+    radius: 2
     border.width: 1
-    border.color: Colours.palette.m3outlineVariant
+    border.color: "#a09a85"
 
     implicitHeight: content.implicitHeight + Tokens.padding.large * 2
 
@@ -144,7 +144,7 @@ StyledRect {
             StyledText {
                 text: "03 / PERSISTENT SCRATCHPAD"
                 font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-                color: Colours.palette.m3onSurface
+                color: "#38372f"
             }
 
             Item {
@@ -154,7 +154,7 @@ StyledRect {
             StyledText {
                 text: root.loaded ? "AUTOSAVE READY" : "LOADING"
                 font: Tokens.font.body.small
-                color: root.loaded ? Colours.palette.m3success : Colours.palette.m3onSurfaceVariant
+                color: root.loaded ? "#526347" : "#625f52"
             }
         }
 
@@ -162,7 +162,7 @@ StyledRect {
             id: editorScroll
 
             Layout.fillWidth: true
-            Layout.preferredHeight: 220
+            Layout.preferredHeight: 340
             clip: true
 
             TextArea {
@@ -172,14 +172,14 @@ StyledRect {
                 implicitHeight: Math.max(205, contentHeight + Tokens.padding.large * 2)
                 enabled: root.loaded
 
-                color: Colours.palette.m3onSurface
-                selectionColor: Colours.palette.m3primary
-                selectedTextColor: Colours.palette.m3onPrimary
+                color: "#38372f"
+                selectionColor: "#555b3e"
+                selectedTextColor: "#f5f0db"
                 placeholderText: "Write notes, commands, findings...\n\n# Assessment\n- Target:\n- Credentials:\n- Findings:\n"
-                placeholderTextColor: Colours.palette.m3onSurfaceVariant
+                placeholderTextColor: "#625f52"
 
                 font.family: "monospace"
-                font.pixelSize: 12
+                font.pixelSize: 14
                 wrapMode: TextEdit.Wrap
                 selectByMouse: true
                 background: null
@@ -203,7 +203,7 @@ StyledRect {
                     + (editor.text.length === 0 ? 0 : editor.text.split("\n").length)
                     + " LINES"
                 font: Tokens.font.body.small
-                color: Colours.palette.m3onSurfaceVariant
+                color: "#625f52"
             }
 
             Item {
@@ -213,15 +213,15 @@ StyledRect {
             StyledRect {
                 implicitWidth: clearText.implicitWidth + Tokens.padding.medium * 2
                 implicitHeight: clearText.implicitHeight + Tokens.padding.small * 2
-                radius: Tokens.rounding.full
+                radius: 1
                 color: root.clearArmed
-                    ? Colours.palette.m3errorContainer
-                    : Colours.palette.m3surfaceContainerHigh
+                    ? "#a35d4e"
+                    : "#cbc5ae"
 
                 StateLayer {
                     color: root.clearArmed
-                        ? Colours.palette.m3onErrorContainer
-                        : Colours.palette.m3onSurface
+                        ? "#fff4dc"
+                        : "#38372f"
 
                     onClicked: {
                         if (!root.clearArmed) {
@@ -240,8 +240,8 @@ StyledRect {
                     text: root.clearArmed ? "CONFIRM CLEAR" : "CLEAR"
                     font: Tokens.font.body.small
                     color: root.clearArmed
-                        ? Colours.palette.m3onErrorContainer
-                        : Colours.palette.m3onSurface
+                        ? "#fff4dc"
+                        : "#38372f"
                 }
             }
         }
@@ -249,13 +249,13 @@ StyledRect {
         StyledRect {
             Layout.fillWidth: true
             implicitHeight: 1
-            color: Colours.palette.m3outlineVariant
+            color: "#a09a85"
         }
 
         StyledText {
             text: "QUICK COMMAND SHELF"
             font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
-            color: Colours.palette.m3onSurface
+            color: "#38372f"
         }
 
         Flow {
@@ -300,12 +300,12 @@ StyledRect {
 
                     implicitWidth: chipText.implicitWidth + Tokens.padding.medium * 2
                     implicitHeight: chipText.implicitHeight + Tokens.padding.small * 2
-                    radius: Tokens.rounding.full
-                    color: Colours.palette.m3surfaceContainerHigh
+                    radius: 1
+                    color: "#cbc5ae"
                     opacity: available ? 1 : 0.45
 
                     StateLayer {
-                        color: Colours.palette.m3onSurface
+                        color: "#38372f"
                         disabled: !snippetChip.available
                         onClicked: root.copySnippet(modelData.label, modelData.command)
                     }
@@ -319,8 +319,8 @@ StyledRect {
                             : modelData.label
                         font: Tokens.font.body.small
                         color: root.copiedLabel === modelData.label
-                            ? Colours.palette.m3primary
-                            : Colours.palette.m3onSurface
+                            ? "#555b3e"
+                            : "#38372f"
                     }
                 }
             }
@@ -329,7 +329,7 @@ StyledRect {
         StyledText {
             text: "SAVED TO ~/.local/share/quickshell/scratchpad.md"
             font: Tokens.font.body.small
-            color: Colours.palette.m3onSurfaceVariant
+            color: "#625f52"
             wrapMode: Text.Wrap
         }
     }
