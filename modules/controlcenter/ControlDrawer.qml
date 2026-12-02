@@ -23,6 +23,10 @@ StyledWindow {
     property int requestGeneration: -1
     property bool received: false
     property string snapshotStatus: "Connecting"
+    property var historySample: ({})
+    property var gpuHistorySample: null
+    property int historyGeneration: -1
+    property int gpuGeneration: -1
     property var snapshot: ({
         cpu: { watts: null },
         gpu: null,
@@ -40,6 +44,20 @@ StyledWindow {
         if (!received)
             snapshotStatus = "Connecting";
         snapshotProcess.exec(["python3", helperPath, "snapshot"]);
+    }
+
+    function sampleHistory(): void {
+        if (!opened || historyProcess.running)
+            return;
+        historyGeneration = generation;
+        historyProcess.exec(["python3", helperPath, "history"]);
+    }
+
+    function sampleGpu(): void {
+        if (!opened || gpuProcess.running)
+            return;
+        gpuGeneration = generation;
+        gpuProcess.exec(["python3", helperPath, "gpu-history"]);
     }
 
     function close(): void {
@@ -73,11 +91,19 @@ StyledWindow {
                 if (opened) {
                     panel.forceActiveFocus();
                     refresh();
+                    sampleHistory();
+                    sampleGpu();
                 }
             });
         } else {
             if (snapshotProcess.running)
                 snapshotProcess.running = false;
+            if (historyProcess.running)
+                historyProcess.running = false;
+            if (gpuProcess.running)
+                gpuProcess.running = false;
+            historySample = ({});
+            gpuHistorySample = null;
             closing = true;
             hideTimer.restart();
         }
@@ -126,6 +152,53 @@ StyledWindow {
         repeat: true
         running: root.opened
         onTriggered: root.refresh()
+    }
+
+    Process {
+        id: historyProcess
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!root.opened || root.historyGeneration !== root.generation)
+                    return;
+                try {
+                    const value = JSON.parse(text);
+                    if (value.resources)
+                        root.historySample = value;
+                } catch (error) {
+                    console.warn("Control Center history:", error);
+                }
+            }
+        }
+    }
+
+    Process {
+        id: gpuProcess
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!root.opened || root.gpuGeneration !== root.generation)
+                    return;
+                try {
+                    const value = JSON.parse(text);
+                    root.gpuHistorySample = value.gpu ?? null;
+                } catch (error) {
+                    root.gpuHistorySample = null;
+                }
+            }
+        }
+    }
+
+    Timer {
+        interval: 500
+        repeat: true
+        running: root.opened
+        onTriggered: root.sampleHistory()
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.opened
+        onTriggered: root.sampleGpu()
     }
 
     SystemClock {
@@ -261,7 +334,8 @@ StyledWindow {
                         HistoryCard {
                             Layout.fillWidth: true
                             Layout.fillHeight: board.columns === 3
-                            sample: root.snapshot
+                            sample: root.historySample
+                            gpuSample: root.gpuHistorySample
                             active: root.opened
                             network: false
                         }
@@ -287,7 +361,8 @@ StyledWindow {
                         HistoryCard {
                             Layout.fillWidth: true
                             Layout.fillHeight: board.columns === 3
-                            sample: root.snapshot
+                            sample: root.historySample
+                            gpuSample: root.gpuHistorySample
                             active: root.opened
                             network: true
                         }
