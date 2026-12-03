@@ -122,6 +122,13 @@ StyledWindow {
     Connections {
         target: root.screenState
         function onControlcenterRefreshNonceChanged(): void { root.refresh(); }
+        function onControlcenterRequestChanged(): void {
+            const request = root.screenState.controlcenterRequest;
+            if (root.opened && request.length) {
+                root.detailView = request;
+                root.screenState.controlcenterRequest = "";
+            }
+        }
     }
 
     Process {
@@ -264,6 +271,7 @@ StyledWindow {
                 }
                 Item { Layout.fillWidth: true }
                 ContextButton { label: DesktopContext.effectiveMode.toUpperCase(); symbol: "tune"; onClicked: root.detailView = "modes" }
+                ContextButton { visible: DesktopContext.labVisible; label: DesktopContext.alerts.length ? "Lab (" + DesktopContext.alerts.length + ")" : "Lab"; symbol: "science"; onClicked: root.detailView = "lab" }
                 ContextButton { label: "Activity"; symbol: "history"; onClicked: root.detailView = "journal" }
                 ContextButton { label: "Network"; symbol: "lan"; onClicked: { root.detailInterface = ""; root.detailView = "network"; } }
                 ColumnLayout {
@@ -420,6 +428,12 @@ StyledWindow {
             interfaceName: root.detailInterface
             historySample: root.historySample
             onDismiss: root.detailView = ""
+            onNavigate: (view, iface) => { root.detailInterface = iface; root.detailView = view; }
+            onWorkspace: {
+                root.detailView = "";
+                root.close();
+                Qt.callLater(() => Hypr.focusWorkspace(DesktopContext.labWorkspace));
+            }
         }
     }
 

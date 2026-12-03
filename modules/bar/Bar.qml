@@ -106,15 +106,14 @@ ColumnLayout {
 
     spacing: Tokens.spacing.medium
 
-    StyledRect {
-        visible: DesktopContext.effectiveMode === "lab"
+    LabStatus {
+        visible: DesktopContext.labVisible
         Layout.alignment: Qt.AlignHCenter
-        implicitWidth: 30
-        implicitHeight: 34
-        radius: 8
-        color: Colours.palette.m3primaryContainer
-        MaterialIcon { anchors.centerIn: parent; text: "science"; color: Colours.palette.m3onPrimaryContainer }
-        StateLayer { onClicked: root.screenState.controlcenter = !root.screenState.controlcenter }
+        Layout.topMargin: root.vPadding
+        onOpen: {
+            root.screenState.controlcenter = true;
+            root.screenState.controlcenterRequest = "lab";
+        }
     }
 
     Repeater {
