@@ -13,7 +13,6 @@ Singleton {
     property string requestedMode: "auto"
     property bool labConnected: false
     property bool tunnelKnown: false
-    property bool tunnelLost: false
     property var tunnel: ({})
     property var previousTunnel: null
     property var tunnelRates: ({})
@@ -22,7 +21,7 @@ Singleton {
     property bool pollReady: false
     property string pollMode: ""
     property int labWorkspace: 0
-    readonly property bool labVisible: effectiveMode === "lab" || alerts.length > 0
+    readonly property bool labVisible: effectiveMode === "lab"
     readonly property int runningVms: infrastructure.vms_running ?? 0
     readonly property int runningContainers: infrastructure.containers_running ?? 0
     readonly property bool vmKnown: Object.values(infrastructure.vm_connections || {}).some(v => v === "ok")
@@ -33,16 +32,15 @@ Singleton {
     property bool previousDnd: false
     property bool ownsGame: false
     property bool previousGame: false
-    readonly property string effectiveMode: requestedMode === "auto" ? (RuntimeState.gameMode ? "gaming" : (labConnected || tunnelLost) ? "lab" : "default") : requestedMode
+    readonly property string effectiveMode: requestedMode === "auto" ? (RuntimeState.gameMode ? "gaming" : labConnected ? "lab" : "default") : requestedMode
     readonly property bool minimalBar: effectiveMode === "focus" || effectiveMode === "gaming"
     readonly property string helper: Quickshell.shellPath("utils/desktop_context.py")
 
     function setMode(mode: string): string {
         if (!["auto", "default", "lab", "focus", "gaming"].includes(mode))
             return "Invalid mode";
-        if (mode === requestedMode && !(mode === "auto" && tunnelLost))
+        if (mode === requestedMode)
             return effectiveMode;
-        tunnelLost = false;
         if (ownsDnd && PersistentState.doNotDisturb)
             PersistentState.doNotDisturb = previousDnd;
         if (ownsGame && RuntimeState.gameMode)
@@ -78,16 +76,14 @@ Singleton {
         return value >= 1048576 ? (value / 1048576).toFixed(1) + "M" : (value / 1024).toFixed(1) + "K";
     }
 
-    function raiseAlert(kind: string, title: string, detail: string): void {
+    function raiseAlert(kind: string, title: string, detail: string, informational = false): void {
         const item = { kind: kind, title: title, detail: detail, time: Date.now() };
         alerts = [item, ...alerts].slice(0, 20);
-        Toaster.toast(title, detail, kind === "network" ? "vpn_key_off" : kind === "firewall" ? "shield" : "computer", Toast.Warning);
+        Toaster.toast(title, detail, kind === "network" ? "vpn_key_off" : kind === "firewall" ? "shield" : "computer", informational ? Toast.Info : Toast.Warning);
     }
 
     function acknowledge(): void {
         alerts = [];
-        if (!labConnected)
-            tunnelLost = false;
     }
 
     function setLabWorkspace(number: int): string {
@@ -111,13 +107,13 @@ Singleton {
         tunnelKnown = !!value.known;
         if (value.known) {
             const disconnected = wasConnected && !value.connected && wasLab;
-            if (disconnected && requestedMode === "auto")
-                tunnelLost = true;
             labConnected = !!value.connected;
-            if (labConnected)
-                tunnelLost = false;
             if (disconnected) {
-                raiseAlert("network", "Lab tunnel disconnected", "tun0 lost its IPv4 address. Check the VPN before continuing.");
+                // Both automatic Lab and a manually selected Lab session
+                // return to automatic selection after a verified disconnect.
+                if (requestedMode === "lab")
+                    setMode("auto");
+                raiseAlert("network", "Lab tunnel disconnected", "tun0 no longer has an IPv4 address.", true);
             }
         }
         tunnelRates = ({});

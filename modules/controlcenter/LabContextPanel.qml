@@ -88,7 +88,7 @@ ColumnLayout {
         Layout.fillWidth: true
         StyledText { Layout.fillWidth: true; text: "Priority alerts"; font.pixelSize: 21; font.weight: Font.Light }
         Chip { label: "Journal"; onClicked: root.navigate("journal", "") }
-        Chip { label: "Acknowledge"; enabled: DesktopContext.alerts.length > 0 || DesktopContext.tunnelLost; onClicked: DesktopContext.acknowledge() }
+        Chip { label: "Acknowledge"; enabled: DesktopContext.alerts.length > 0; onClicked: DesktopContext.acknowledge() }
     }
     StyledText {
         Layout.fillWidth: true
