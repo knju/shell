@@ -233,7 +233,7 @@ def read_network() -> dict[str, Any]:
             interfaces = []
 
     interfaces.sort(key=lambda item: (not item["vpn"], item["name"]))
-    return {"interfaces": interfaces, "tun0": tun0}
+    return {"interfaces": interfaces, "tun0": tun0, "readable": result is not None}
 
 
 def read_htb() -> dict[str, str]:
@@ -434,10 +434,10 @@ def read_firewall() -> dict[str, Any]:
         return {**state, "error": "Invalid nftables JSON"}
 
 
-def read_containers() -> list[dict[str, str]]:
+def read_containers() -> list[dict[str, str]] | None:
     result = output(["podman", "ps", "-a", "--format", "json"], timeout=3.5)
     if result is None:
-        return []
+        return None
 
     try:
         payload = json.loads(result)
@@ -465,7 +465,7 @@ def read_containers() -> list[dict[str, str]]:
             )
         return containers
     except (ValueError, TypeError):
-        return []
+        return None
 
 
 VM_URIS = ("qemu:///system", "qemu:///session")
@@ -541,7 +541,7 @@ def snapshot() -> dict[str, Any]:
         "network": network,
         "firewall": read_firewall(),
         "htb": htb,
-        "containers": read_containers(),
+        "containers": read_containers() or [],
         "vms": vms,
         "vm_connections": vm_connections,
     }
