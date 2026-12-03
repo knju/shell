@@ -19,6 +19,8 @@ Item {
     property var previous: null
     property var rates: ({})
     signal dismiss()
+    signal navigate(string view, string iface)
+    signal workspace()
 
     function refreshNetwork(): void {
         if (!active || view !== "network" || net.running)
@@ -101,7 +103,7 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     StyledText { text: "CAELESTIA / CONTEXT"; font.pixelSize: 10; font.letterSpacing: 2; color: Colours.palette.m3onSurfaceVariant }
-                    StyledText { text: root.view === "modes" ? "Desktop modes" : root.view === "journal" ? "Activity journal" : "Network intelligence"; font.pixelSize: 32; font.weight: Font.Light }
+                    StyledText { text: root.view === "modes" ? "Desktop modes" : root.view === "journal" ? "Activity journal" : root.view === "lab" ? "Lab operations" : "Network intelligence"; font.pixelSize: 32; font.weight: Font.Light }
                 }
                 Chip { visible: root.view === "network"; label: "Refresh"; onClicked: root.refreshNetwork() }
                 Chip { label: "Close"; onClicked: root.dismiss() }
@@ -126,7 +128,7 @@ Item {
                             model: [
                                 {id:"auto", title:"Automatic", detail:"Lab when tun0 is up; gaming when Caelestia game mode is enabled"},
                                 {id:"default", title:"Default", detail:"Normal desktop"},
-                                {id:"lab", title:"Lab", detail:"Normal bar, lab tools and indicators"},
+                                {id:"lab", title:"Lab", detail:"Tunnel throughput, infrastructure monitoring and priority alerts"},
                                 {id:"focus", title:"Focus", detail:"Do not disturb and a reduced bar"},
                                 {id:"gaming", title:"Gaming", detail:"Caelestia game mode, reduced bar and slower journal polling"}
                             ]
@@ -146,6 +148,12 @@ Item {
                                 StateLayer { onClicked: DesktopContext.setMode(profile.modelData.id) }
                             }
                         }
+                    }
+                    LabContextPanel {
+                        visible: root.view === "lab"
+                        Layout.fillWidth: true
+                        onNavigate: (view, iface) => root.navigate(view, iface)
+                        onWorkspace: root.workspace()
                     }
                     ColumnLayout {
                         visible: root.view === "journal"

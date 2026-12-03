@@ -13,6 +13,7 @@ PersistentProperties {
     property bool sidebar
     property bool controlcenter
     property int controlcenterRefreshNonce
+    property string controlcenterRequest: ""
 
     // Dashboard state
     property int dashboardTab
