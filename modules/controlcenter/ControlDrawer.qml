@@ -270,10 +270,19 @@ StyledWindow {
                     }
                 }
                 Item { Layout.fillWidth: true }
-                ContextButton { label: DesktopContext.effectiveMode.toUpperCase(); symbol: "tune"; onClicked: root.detailView = "modes" }
-                ContextButton { visible: DesktopContext.labVisible; label: DesktopContext.alerts.length ? "Lab (" + DesktopContext.alerts.length + ")" : "Lab"; symbol: "science"; onClicked: root.detailView = "lab" }
-                ContextButton { label: "Activity"; symbol: "history"; onClicked: root.detailView = "journal" }
-                ContextButton { label: "Network"; symbol: "lan"; onClicked: { root.detailInterface = ""; root.detailView = "network"; } }
+                RowLayout {
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 12
+                    ContextButton { label: DesktopContext.effectiveMode.toUpperCase(); symbol: "tune"; onClicked: root.detailView = "modes" }
+                    ContextButton {
+                        visible: DesktopContext.labVisible || DesktopContext.alerts.length > 0
+                        label: DesktopContext.labVisible ? (DesktopContext.alerts.length ? "Lab (" + DesktopContext.alerts.length + ")" : "Lab") : "Alerts (" + DesktopContext.alerts.length + ")"
+                        symbol: DesktopContext.labVisible ? "science" : "notifications"
+                        onClicked: root.detailView = "lab"
+                    }
+                    ContextButton { label: "Activity"; symbol: "history"; onClicked: root.detailView = "journal" }
+                    ContextButton { label: "Network"; symbol: "lan"; onClicked: { root.detailInterface = ""; root.detailView = "network"; } }
+                }
                 ColumnLayout {
                     spacing: 4
                     StyledText {
@@ -444,16 +453,34 @@ StyledWindow {
         required property string label
         required property string symbol
         signal clicked()
-        implicitWidth: inner.implicitWidth + 24
+        implicitWidth: 24 + 22 + 8 + labelText.implicitWidth
         implicitHeight: 40
+        Layout.preferredHeight: 40
+        Layout.minimumHeight: 40
+        Layout.maximumHeight: 40
+        Layout.alignment: Qt.AlignVCenter
         radius: 8
         color: Colours.palette.m3surfaceContainerHigh
-        Row {
-            id: inner
-            anchors.centerIn: parent
-            spacing: 8
-            MaterialIcon { text: chip.symbol; color: Colours.palette.m3primary }
-            StyledText { text: chip.label }
+
+        Item {
+            id: iconSlot
+            x: 12
+            width: 22
+            height: parent.height
+            MaterialIcon {
+                anchors.centerIn: parent
+                text: chip.symbol
+                color: Colours.palette.m3primary
+            }
+        }
+        StyledText {
+            id: labelText
+            anchors.left: iconSlot.right
+            anchors.leftMargin: 8
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            verticalAlignment: Text.AlignVCenter
+            text: chip.label
         }
         StateLayer { onClicked: chip.clicked() }
     }
