@@ -38,9 +38,21 @@ class DesktopContextTest(unittest.TestCase):
             second = dc.poll("focus", ["DP-1"])
             self.assertTrue(any(e["kind"] == "mode" for e in second["events"]))
             self.assertFalse(any(e["kind"] == "vm" for e in second["events"]))
+            self.assertFalse(any(e["kind"] == "vm" for e in second["alerts"]))
+            self.assertFalse(second["infrastructure"]["vm_connections"]["qemu:///system"] == "ok")
             vms.return_value = ([{**vm, "state": "shut off"}], {"qemu:///system": "ok"})
             third = dc.poll("focus", ["DP-1"])
             self.assertTrue(any(e["kind"] == "vm" and "shut off" in e["detail"] for e in third["events"]))
+            self.assertTrue(any(e["title"] == "VM stopped" for e in third["alerts"]))
+            self.assertEqual(third["infrastructure"]["vms_running"], 0)
+            fourth = dc.poll("focus", ["DP-1"])
+            self.assertFalse(fourth["alerts"])
+
+    def test_tunnel_unknown_is_not_verified(self):
+        with patch.object(cc, "read_network", return_value={"readable": False, "interfaces": []}), patch.object(cc, "read_htb", return_value={}):
+            sample = dc.tunnel_snapshot()
+            self.assertFalse(sample["known"])
+            self.assertIsNone(sample["counters"])
 
     def test_bad_address_response(self):
         with patch.object(cc, "output", return_value="not json"):
