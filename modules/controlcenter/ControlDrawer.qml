@@ -22,6 +22,8 @@ StyledWindow {
     property int generation: 0
     property int requestGeneration: -1
     property bool received: false
+    property string detailView: ""
+    property string detailInterface: ""
     property string snapshotStatus: "Connecting"
     property var historySample: ({})
     property var gpuHistorySample: null
@@ -85,6 +87,8 @@ StyledWindow {
     onOpenedChanged: {
         generation++;
         if (opened) {
+            detailView = "";
+            detailInterface = "";
             hideTimer.stop();
             closing = false;
             Qt.callLater(() => {
@@ -216,7 +220,7 @@ StyledWindow {
         sequence: "Escape"
         context: Qt.WindowShortcut
         enabled: root.opened
-        onActivated: root.close()
+        onActivated: { if (root.detailView.length) root.detailView = ""; else root.close(); }
     }
 
     FocusScope {
@@ -258,6 +262,10 @@ StyledWindow {
                         font.letterSpacing: 0.7
                     }
                 }
+                Item { Layout.fillWidth: true }
+                ContextButton { label: DesktopContext.effectiveMode.toUpperCase(); symbol: "tune"; onClicked: root.detailView = "modes" }
+                ContextButton { label: "Activity"; symbol: "history"; onClicked: root.detailView = "journal" }
+                ContextButton { label: "Network"; symbol: "lan"; onClicked: { root.detailInterface = ""; root.detailView = "network"; } }
                 ColumnLayout {
                     spacing: 4
                     StyledText {
@@ -325,6 +333,7 @@ StyledWindow {
                             Layout.fillWidth: true
                             active: root.opened
                             snapshot: root.snapshot
+                            onInspectInterface: name => { root.detailInterface = name; root.detailView = "network"; }
                         }
                         QuickStrip {
                             Layout.fillWidth: true
@@ -403,5 +412,33 @@ StyledWindow {
                 }
             }
         }
+        ContextOverlay {
+            anchors.fill: parent
+            visible: root.detailView.length > 0
+            active: root.opened && visible
+            view: root.detailView
+            interfaceName: root.detailInterface
+            historySample: root.historySample
+            onDismiss: root.detailView = ""
+        }
+    }
+
+    component ContextButton: StyledRect {
+        id: chip
+        required property string label
+        required property string symbol
+        signal clicked()
+        implicitWidth: inner.implicitWidth + 24
+        implicitHeight: 40
+        radius: 8
+        color: Colours.palette.m3surfaceContainerHigh
+        Row {
+            id: inner
+            anchors.centerIn: parent
+            spacing: 8
+            MaterialIcon { text: chip.symbol; color: Colours.palette.m3primary }
+            StyledText { text: chip.label }
+        }
+        StateLayer { onClicked: chip.clicked() }
     }
 }
