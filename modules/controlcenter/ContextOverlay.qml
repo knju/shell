@@ -28,6 +28,7 @@ Item {
     }
     onActiveChanged: {
         if (active && view === "network") refreshNetwork();
+        if (active && view === "journal") DesktopContext.refresh();
         if (!active) {
             if (net.running) net.running = false;
             previous = null;
@@ -187,10 +188,12 @@ Item {
                                 StyledText { text: "↓ " + root.rate(root.rates[iface.modelData.name]?.rx) + "   ↑ " + root.rate(root.rates[iface.modelData.name]?.tx) }
                             }
                         }
-                        Heading { label: "DNS" }
+                        StyledText { Layout.fillWidth: true; text: "VPN status reflects an addressed tunnel interface, not remote reachability. Rates are per interface."; color: Colours.palette.m3onSurfaceVariant; wrapMode: Text.Wrap }
+                        Heading { label: "DNS / resolver configuration" }
                         StyledText { Layout.fillWidth: true; text: (root.details.dns || []).join("  /  ") || "No nameservers read"; wrapMode: Text.Wrap }
                         StyledText { text: root.details.dns_status || "Waiting"; color: Colours.palette.m3onSurfaceVariant }
                         Heading { label: "Default gateways / routes" }
+                        StyledText { visible: !root.details.routes && !root.details.routes6; text: "Route information unavailable"; color: Colours.palette.m3onSurfaceVariant }
                         Repeater {
                             model: (root.details.routes || []).concat(root.details.routes6 || []).filter(r => !root.interfaceName || r.dev === root.interfaceName)
                             delegate: StyledText {

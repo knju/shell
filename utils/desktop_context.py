@@ -2,7 +2,7 @@
 """Local desktop events and on-demand network diagnostics."""
 from __future__ import annotations
 
-import hashlib
+import fcntl
 import json
 import os
 import sys
@@ -17,21 +17,8 @@ STATE = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state"))
 LIMIT = 250
 
 
-def stable(value: Any) -> Any:
-    """Ignore mutable packet/byte counters in nft rules."""
-    if isinstance(value, dict):
-        return {k: (None if k == "counter" else stable(v)) for k, v in value.items()
-                if k not in ("packets", "bytes")}
-    if isinstance(value, list):
-        return [stable(v) for v in value]
-    return value
-
-
 def fingerprint(firewall: dict) -> str | None:
-    if not firewall.get("readable"):
-        return None
-    content = stable(firewall.get("chains", []))
-    return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+    return firewall.get("signature") if firewall.get("readable") else None
 
 
 def load_state() -> dict:
@@ -58,6 +45,13 @@ def save_state(value: dict) -> None:
 
 
 def poll(mode: str, monitors: list[str]) -> dict:
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    with STATE.with_suffix(".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return poll_locked(mode, monitors)
+
+
+def poll_locked(mode: str, monitors: list[str]) -> dict:
     state = load_state()
     previous = state.get("previous", {})
     events = state.get("events", [])
@@ -148,6 +142,7 @@ def network_details() -> dict:
         pass
     # Explicit, on-demand DNS lookup; no pinging or scanning remote hosts.
     resolved = cc.run(["getent", "ahosts", "example.com"], timeout=4.0)
+    connections = sockets(["ss", "-H", "-tunp"])
     return {
         "network": cc.read_network(),
         "routes": command_json(["ip", "-j", "route", "show", "table", "all"]),
@@ -155,7 +150,7 @@ def network_details() -> dict:
         "dns": dns,
         "dns_status": "Resolved example.com" if resolved and resolved.returncode == 0 else "Lookup failed or timed out",
         "listeners": sockets(["ss", "-H", "-lntup"]),
-        "connections": sockets(["ss", "-H", "-tunp", "state", "established"]),
+        "connections": [row for row in connections if row["state"].upper() == "ESTAB"] if connections is not None else None,
     }
 
 
