@@ -12,6 +12,7 @@ StyledRect {
 
     property var snapshot: ({})
     property bool active: false
+    signal inspectInterface(string name)
     property string copiedValue: ""
 
     function copyAddress(value: string): void {
@@ -195,6 +196,7 @@ StyledRect {
 
                 StyledText {
                     text: modelData.name
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.inspectInterface(modelData.name) }
                     font: Tokens.font.body.small
                     color: Colours.palette.m3onSurface
                 }
