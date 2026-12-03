@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Launch a foreground OpenVPN session and report its exit status to Caelestia.
+# Run this as the desktop user, NOT with sudo; only OpenVPN needs elevation.
+# Intended for a single foreground tun0 session. Do not pass --daemon.
+token="$(cat /proc/sys/kernel/random/uuid)" || exit 1
+qs -c caelestia ipc call desktopContext vpnStarted "$token" >/dev/null 2>&1 || :
+
+# Let the foreground OpenVPN process handle Ctrl+C. Bash must survive the
+# signal long enough to capture the real return code and report it.
+trap ':' INT
+sudo openvpn "$@"
+result=$?
+trap - INT
+
+qs -c caelestia ipc call desktopContext vpnExited "$token" "$result" >/dev/null 2>&1 || :
+exit "$result"
