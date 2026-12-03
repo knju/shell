@@ -55,10 +55,14 @@ def poll_locked(mode: str, monitors: list[str]) -> dict:
     state = load_state()
     previous = state.get("previous", {})
     events = state.get("events", [])
+    alerts = []
     boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
 
     def event(kind: str, title: str, detail: str = "") -> None:
         events.insert(0, {"time": int(time.time() * 1000), "kind": kind, "title": title, "detail": detail})
+
+    def alert(kind: str, title: str, detail: str = "") -> None:
+        alerts.append({"kind": kind, "title": title, "detail": detail})
 
     if previous.get("boot") != boot:
         previous = {}
@@ -80,8 +84,12 @@ def poll_locked(mode: str, monitors: list[str]) -> dict:
                     event(kind, "Resource discovered", f"{name} · {status}")
                 elif old[name] != status:
                     event(kind, "State changed", f"{name} · {old[name]} → {status}")
+                    if old[name] == "running" and status in ("shut off", "crashed", "exited", "stopped", "dead"):
+                        alert(kind, "VM stopped" if kind == "vm" else "Container stopped", f"{name} · {status}")
             for name in old.keys() - values.keys():
                 event(kind, "Resource removed", name)
+                if old[name] == "running":
+                    alert(kind, "Running resource no longer listed", name)
         current[key] = values
 
     change("mode", mode, "mode", "Desktop mode changed", mode)
@@ -97,6 +105,8 @@ def poll_locked(mode: str, monitors: list[str]) -> dict:
     firewall = cc.read_firewall()
     digest = fingerprint(firewall)
     if digest is not None:
+        if "firewall" in previous and previous["firewall"] != digest:
+            alert("firewall", "Firewall rules changed", f"{firewall.get('rule_count', 0)} rules · inspect ruleset")
         change("firewall", digest, "firewall", "Firewall rules changed", f"{firewall.get('rule_count', 0)} rules")
     containers = cc.read_containers()
     if containers is not None:
@@ -107,7 +117,35 @@ def poll_locked(mode: str, monitors: list[str]) -> dict:
             resources("vms:" + uri, [vm for vm in vms if vm["uri"] == uri], lambda i: i["name"], "vm")
     events = events[:LIMIT]
     save_state({"previous": current, "events": events})
-    return {"events": events, "lab_connected": lab}
+    return {"events": events, "lab_connected": lab, "alerts": alerts,
+            "infrastructure": {
+                "firewall_readable": bool(firewall.get("readable")),
+                "firewall_hooked": firewall.get("active") if firewall.get("readable") else None,
+                "firewall_rules": firewall.get("rule_count"),
+                "containers_known": containers is not None,
+                "containers_running": sum(c["state"] == "running" for c in containers or []),
+                "vm_connections": connections,
+                "vms_running": sum(v["state"] == "running" for v in vms),
+                "vms": vms, "containers": containers or [],
+            }}
+
+
+def tunnel_snapshot() -> dict:
+    network = cc.read_network()
+    tunnel = next((i for i in network["interfaces"] if i["name"] == "tun0"), None)
+    counters = None
+    if tunnel:
+        try:
+            path = Path("/sys/class/net/tun0/statistics")
+            counters = {"rx": int((path / "rx_bytes").read_text()),
+                        "tx": int((path / "tx_bytes").read_text()),
+                        "ifindex": int(Path("/sys/class/net/tun0/ifindex").read_text())}
+        except (OSError, ValueError):
+            pass
+    return {"known": bool(network.get("readable")), "connected": bool(tunnel),
+            "addresses": tunnel["addresses"] if tunnel else [],
+            "target": cc.read_htb().get("target", ""),
+            "counters": counters, "monotonic": time.monotonic()}
 
 
 def command_json(args: list[str]) -> list | None:
@@ -158,6 +196,8 @@ def main() -> None:
     args = sys.argv[1:]
     if len(args) == 3 and args[0] == "poll":
         value = poll(args[1], json.loads(args[2]))
+    elif args == ["tunnel"]:
+        value = tunnel_snapshot()
     elif args == ["network"]:
         value = network_details()
     else:
