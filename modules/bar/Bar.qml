@@ -110,6 +110,8 @@ ColumnLayout {
         visible: DesktopContext.labVisible
         Layout.alignment: Qt.AlignHCenter
         Layout.topMargin: root.vPadding
+        Layout.preferredWidth: Math.min(Tokens.sizes.bar.innerWidth, root.width)
+        Layout.maximumWidth: Math.min(Tokens.sizes.bar.innerWidth, root.width)
         onOpen: {
             root.screenState.controlcenter = true;
             root.screenState.controlcenterRequest = "lab";
@@ -211,7 +213,7 @@ ColumnLayout {
         default property Item item
         readonly property string entryId: modelData.id
 
-        Layout.topMargin: index === 0 ? root.vPadding : 0
+        Layout.topMargin: index === 0 && !DesktopContext.labVisible ? root.vPadding : 0
         Layout.bottomMargin: index === repeater.count - 1 ? root.vPadding : 0
         Layout.alignment: Qt.AlignHCenter
 
