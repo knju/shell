@@ -5,7 +5,7 @@ The fullscreen Control Center keeps its existing cards. Its header adds a mode s
 ## Modes
 - Automatic (default on shell start): gaming when Caelestia game mode is active, otherwise lab when an addressed tun0 interface exists, otherwise default. This is a local interface heuristic, not a verification of HTB connectivity.
 - Default: existing desktop.
-- Lab: dedicated vertical status strip with real tunnel address/target, RX/TX, firewall status, running VM/container counts and unacknowledged alerts. Click to open the Lab overlay with details and links to the existing Network and Activity inspectors. The overlay offers an opt-in numeric workspace shortcut; no applications are moved or started automatically.
+- Lab: dedicated vertical status strip with real tunnel state, RX/TX, firewall status, running VM/container counts and unacknowledged alerts. Existing HTB address indicators remain, and the Lab overlay displays the actual tunnel address and target. Click to open the Lab overlay with details and links to the existing Network and Activity inspectors. The overlay offers an opt-in numeric workspace shortcut; no applications are moved or started automatically.
 - Focus: DND and a reduced bar (logo, active window, tray and HTB entry hidden).
 - Gaming: existing Caelestia game mode, reduced bar and slower event polling.
 - On leaving a manually selected profile, the shell attempts to restore the DND/game-mode settings it applied; a manual override is not forcibly reversed. Profiles are session-scoped, not saved across a fresh shell launch.
