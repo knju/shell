@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import ctypes
 import ipaddress
 import json
@@ -196,10 +197,14 @@ def read_network() -> dict[str, Any]:
     result = output(["ip", "-j", "-4", "addr", "show"], timeout=1.5)
     interfaces: list[dict[str, Any]] = []
     tun0 = ""
+    readable = False
 
     if result:
         try:
-            for interface in json.loads(result):
+            payload = json.loads(result)
+            if not isinstance(payload, list):
+                raise ValueError("Invalid address response")
+            for interface in payload:
                 name = str(interface.get("ifname", ""))
                 if not name or name == "lo":
                     continue
@@ -229,11 +234,13 @@ def read_network() -> dict[str, Any]:
                 )
                 if name == "tun0":
                     tun0 = addresses[0].split("/")[0]
-        except (ValueError, TypeError, KeyError):
+            readable = True
+        except (ValueError, TypeError, KeyError, AttributeError):
             interfaces = []
+            tun0 = ""
 
     interfaces.sort(key=lambda item: (not item["vpn"], item["name"]))
-    return {"interfaces": interfaces, "tun0": tun0, "readable": result is not None}
+    return {"interfaces": interfaces, "tun0": tun0, "readable": readable}
 
 
 def read_htb() -> dict[str, str]:
@@ -333,6 +340,23 @@ def describe_nft_rule(rule: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def stable_nft(value: Any) -> Any:
+    """Retain rules/sets/chain definitions but ignore live counter values."""
+    if isinstance(value, dict):
+        result = {}
+        for key, item in value.items():
+            if key == "counter" and isinstance(item, dict):
+                result[key] = {k: stable_nft(v) for k, v in item.items() if k not in ("packets", "bytes")}
+            elif key == "expires":
+                continue
+            else:
+                result[key] = stable_nft(item)
+        return result
+    if isinstance(value, list):
+        return [stable_nft(item) for item in value]
+    return value
+
+
 def parse_firewall_ruleset(payload: dict[str, Any]) -> dict[str, Any]:
     """Describe installed hooks and direct rule counts; never infer packet verdicts."""
     entries = payload.get("nftables")
@@ -395,6 +419,7 @@ def parse_firewall_ruleset(payload: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "chains": details,
+        "signature": hashlib.sha256(json.dumps(stable_nft([e for e in entries if isinstance(e, dict) and "metainfo" not in e]), sort_keys=True).encode()).hexdigest(),
         "readable": True,
         "loaded": loaded,
         "active": base_count > 0,

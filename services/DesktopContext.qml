@@ -60,8 +60,8 @@ Singleton {
         poll.exec(["python3", helper, "poll", effectiveMode, JSON.stringify(Quickshell.screens.map(s => s.name))]);
     }
 
-    Component.onCompleted: Qt.callLater(refresh)
-    onEffectiveModeChanged: Qt.callLater(refresh)
+    Component.onCompleted: Qt.callLater(root.refresh)
+    onEffectiveModeChanged: Qt.callLater(root.refresh)
     Timer {
         interval: root.effectiveMode === "gaming" ? 60000 : 15000
         repeat: true
