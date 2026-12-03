@@ -16,6 +16,9 @@ Singleton {
     property var tunnel: ({})
     property var previousTunnel: null
     property var tunnelRates: ({})
+    property string managedVpnRun: ""
+    property int managedVpnStatus: -1
+    property bool awaitingVpnExit: false
     property var infrastructure: ({})
     property var alerts: []
     property bool pollReady: false
@@ -99,6 +102,58 @@ Singleton {
         tunnelPoll.exec(["python3", helper, "tunnel"]);
     }
 
+    // The launching terminal owns the child exit status. A managed wrapper
+    // reports it through IPC; interface polling alone cannot infer intent.
+    function vpnStarted(token: string): void {
+        if (!token.length)
+            return;
+        if (awaitingVpnExit)
+            finishVpnDisconnect();
+        vpnResultExpiry.stop();
+        managedVpnRun = token;
+        managedVpnStatus = -1;
+    }
+
+    function vpnExited(token: string, status: int): void {
+        if (!managedVpnRun.length || token !== managedVpnRun)
+            return;
+        managedVpnStatus = status;
+        if (awaitingVpnExit)
+            finishVpnDisconnect();
+        else
+            vpnResultExpiry.restart();
+    }
+
+    function clearVpnRun(): void {
+        vpnResultExpiry.stop();
+        managedVpnRun = "";
+        managedVpnStatus = -1;
+    }
+
+    function finishVpnDisconnect(): void {
+        vpnExitWait.stop();
+        awaitingVpnExit = false;
+        const status = managedVpnStatus;
+        clearVpnRun();
+        if (status === 0)
+            return; // A successful shutdown is not an alert.
+        if (status > 0) {
+            raiseAlert("network", "Lab VPN exited with an error", "OpenVPN exit status: " + status + ". tun0 no longer has an IPv4 address.");
+            return;
+        }
+        // Unmanaged sessions (or a missing exit report) are not known failures.
+        raiseAlert("network", "Lab tunnel disconnected", "tun0 no longer has an IPv4 address; exit status unavailable.", true);
+    }
+
+    function reportVpnDisconnect(): void {
+        if (managedVpnRun.length && managedVpnStatus < 0) {
+            awaitingVpnExit = true;
+            vpnExitWait.restart();
+        } else {
+            finishVpnDisconnect();
+        }
+    }
+
     function acceptTunnel(value): void {
         const old = previousTunnel;
         const wasConnected = labConnected;
@@ -113,7 +168,7 @@ Singleton {
                 // return to automatic selection after a verified disconnect.
                 if (requestedMode === "lab")
                     setMode("auto");
-                raiseAlert("network", "Lab tunnel disconnected", "tun0 no longer has an IPv4 address.", true);
+                reportVpnDisconnect();
             }
         }
         tunnelRates = ({});
@@ -145,6 +200,16 @@ Singleton {
         repeat: true
         running: true
         onTriggered: root.refreshTunnel()
+    }
+    Timer {
+        id: vpnExitWait
+        interval: 5000
+        onTriggered: root.finishVpnDisconnect()
+    }
+    Timer {
+        id: vpnResultExpiry
+        interval: 10000
+        onTriggered: root.clearVpnRun()
     }
     Process {
         id: tunnelPoll
@@ -190,6 +255,8 @@ Singleton {
         function setMode(mode: string): string { return root.setMode(mode); }
         function refresh(): void { root.refreshTunnel(); root.refresh(); }
         function acknowledge(): void { root.acknowledge(); }
+        function vpnStarted(token: string): void { root.vpnStarted(token); }
+        function vpnExited(token: string, status: int): void { root.vpnExited(token, status); }
         function setLabWorkspace(number: int): string { return root.setLabWorkspace(number); }
     }
 }
