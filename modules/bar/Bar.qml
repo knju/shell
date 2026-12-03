@@ -110,7 +110,7 @@ ColumnLayout {
         id: repeater
 
         model: ScriptModel {
-            values: root.Config.bar.entries.values.filter(e => e.enabled)
+            values: root.Config.bar.entries.values.filter(e => e.enabled && (!DesktopContext.minimalBar || !["logo", "activeWindow", "tray", "htbStatus"].includes(e.id)))
         }
 
         DelegateChooser {
