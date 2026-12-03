@@ -53,6 +53,36 @@ ColumnLayout {
         wrapMode: Text.Wrap
     }
 
+    StyledText {
+        Layout.fillWidth: true
+        visible: DesktopContext.journalError.length > 0
+        text: "Infrastructure refresh failed · last observed state may be stale"
+        color: Colours.palette.m3error
+        wrapMode: Text.Wrap
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        StyledText { Layout.fillWidth: true; text: "Infrastructure"; font.pixelSize: 21; font.weight: Font.Light }
+        Chip { label: "Firewall / lab controls"; onClicked: root.navigate("", "") }
+    }
+    Repeater {
+        model: (DesktopContext.infrastructure.vms || []).map(v => ({name: v.name, state: v.state, detail: v.uri, icon: "computer"}))
+            .concat((DesktopContext.infrastructure.containers || []).map(c => ({name: c.name, state: c.state, detail: "Podman", icon: "inventory_2"})))
+        delegate: RowLayout {
+            id: resource
+            required property var modelData
+            Layout.fillWidth: true
+            MaterialIcon { text: resource.modelData.icon; color: resource.modelData.state === "running" ? Colours.palette.m3success : Colours.palette.m3onSurfaceVariant }
+            ColumnLayout {
+                Layout.fillWidth: true
+                StyledText { Layout.fillWidth: true; text: resource.modelData.name; elide: Text.ElideRight }
+                StyledText { Layout.fillWidth: true; text: resource.modelData.detail; color: Colours.palette.m3onSurfaceVariant; font.pixelSize: 11; elide: Text.ElideRight }
+            }
+            StyledText { text: resource.modelData.state.toUpperCase(); color: resource.modelData.state === "running" ? Colours.palette.m3success : Colours.palette.m3onSurfaceVariant }
+        }
+    }
+
     Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Colours.palette.m3outlineVariant }
     RowLayout {
         Layout.fillWidth: true
@@ -85,7 +115,10 @@ ColumnLayout {
                     StyledText { Layout.fillWidth: true; text: alertCard.modelData.title; font.pixelSize: 15; wrapMode: Text.Wrap }
                     StyledText { Layout.fillWidth: true; text: alertCard.modelData.detail; color: Colours.palette.m3onSurfaceVariant; wrapMode: Text.Wrap }
                 }
-                StyledText { text: Qt.formatDateTime(new Date(alertCard.modelData.time), "HH:mm:ss"); color: Colours.palette.m3onSurfaceVariant }
+                ColumnLayout {
+                    StyledText { text: Qt.formatDateTime(new Date(alertCard.modelData.time), "HH:mm:ss"); color: Colours.palette.m3onSurfaceVariant }
+                    Chip { label: "Inspect"; onClicked: root.navigate(alertCard.modelData.kind === "network" ? "network" : "", alertCard.modelData.kind === "network" ? "tun0" : "") }
+                }
             }
         }
     }
