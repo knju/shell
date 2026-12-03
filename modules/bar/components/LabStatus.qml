@@ -46,12 +46,13 @@ Item {
                 height: 18
                 MaterialIcon {
                     anchors.centerIn: parent
-                    text: "science"
-                    fontStyle: Tokens.font.icon.small
+                    text: "radar"
+                    fontStyle: Tokens.font.icon.builders.small.weight(Font.Bold).build()
+                    fill: 1
                     color: Colours.palette.m3primary
                 }
             }
-            Readout { width: body.width; symbol: DesktopContext.tunnelKnown && !DesktopContext.labConnected ? "vpn_key_off" : "vpn_key"; value: !DesktopContext.tunnelKnown ? "?" : DesktopContext.labConnected ? "ON" : "OFF"; ink: !DesktopContext.tunnelKnown ? Colours.palette.m3onSurfaceVariant : DesktopContext.labConnected ? Colours.palette.m3success : Colours.palette.m3error }
+            Readout { width: body.width; symbol: DesktopContext.tunnelKnown && !DesktopContext.labConnected ? "link_off" : "vpn_lock"; value: !DesktopContext.tunnelKnown ? "?" : DesktopContext.labConnected ? "ON" : "OFF"; ink: !DesktopContext.tunnelKnown ? Colours.palette.m3onSurfaceVariant : DesktopContext.labConnected ? Colours.palette.m3success : Colours.palette.m3error }
             Readout {
                 width: body.width
                 visible: DesktopContext.tunnelKnown && DesktopContext.labConnected
@@ -75,13 +76,13 @@ Item {
             }
             Readout {
                 width: body.width
-                symbol: "computer"
+                symbol: "memory"
                 value: !DesktopContext.journalError && DesktopContext.vmKnown ? String(DesktopContext.runningVms) + (DesktopContext.vmPartial ? "+" : "") : "?"
                 ink: Colours.palette.m3onSurface
             }
             Readout {
                 width: body.width
-                symbol: "inventory_2"
+                symbol: "view_in_ar"
                 value: !DesktopContext.journalError && DesktopContext.infrastructure.containers_known ? String(DesktopContext.runningContainers) : "?"
                 ink: Colours.palette.m3onSurface
             }
@@ -107,6 +108,7 @@ Item {
         required property string symbol
         required property string value
         required property color ink
+        readonly property bool traffic: symbol === "arrow_downward" || symbol === "arrow_upward"
         spacing: 0
 
         Item {
@@ -121,7 +123,8 @@ Item {
                 text: readout.symbol
                 // Keep MaterialIcon's complete font binding, including the
                 // symbol font and ligatures. Scale the item, not font.pixelSize.
-                fontStyle: Tokens.font.icon.small
+                fontStyle: readout.traffic ? Tokens.font.icon.small : Tokens.font.icon.builders.small.weight(Font.Bold).build()
+                fill: readout.traffic ? 0 : 1
                 color: readout.ink
                 scale: Math.min(1,
                     iconSlot.width / Math.max(1, implicitWidth),

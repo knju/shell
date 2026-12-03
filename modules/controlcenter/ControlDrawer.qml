@@ -277,7 +277,7 @@ StyledWindow {
                     ContextButton {
                         visible: DesktopContext.labVisible || DesktopContext.alerts.length > 0
                         label: DesktopContext.labVisible ? (DesktopContext.alerts.length ? "Lab (" + DesktopContext.alerts.length + ")" : "Lab") : "Alerts (" + DesktopContext.alerts.length + ")"
-                        symbol: DesktopContext.labVisible ? "science" : "notifications"
+                        symbol: DesktopContext.labVisible ? "radar" : "notifications"
                         onClicked: root.detailView = "lab"
                     }
                     ContextButton { label: "Activity"; symbol: "history"; onClicked: root.detailView = "journal" }
