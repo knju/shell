@@ -110,12 +110,13 @@ Singleton {
         tunnel = value;
         tunnelKnown = !!value.known;
         if (value.known) {
+            const disconnected = wasConnected && !value.connected && wasLab;
+            if (disconnected && requestedMode === "auto")
+                tunnelLost = true;
             labConnected = !!value.connected;
             if (labConnected)
                 tunnelLost = false;
-            if (wasConnected && !labConnected && wasLab) {
-                if (requestedMode === "auto")
-                    tunnelLost = true;
+            if (disconnected) {
                 raiseAlert("network", "Lab tunnel disconnected", "tun0 lost its IPv4 address. Check the VPN before continuing.");
             }
         }

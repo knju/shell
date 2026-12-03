@@ -56,17 +56,17 @@ Item {
             Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Colours.palette.m3outlineVariant }
             Indicator {
                 symbol: "shield"
-                value: !DesktopContext.infrastructure.firewall_readable ? "?" : DesktopContext.infrastructure.firewall_hooked ? "ON" : "OFF"
-                ink: !DesktopContext.infrastructure.firewall_readable ? Colours.palette.m3onSurfaceVariant : DesktopContext.infrastructure.firewall_hooked ? Colours.palette.m3primary : Colours.palette.m3error
+                value: DesktopContext.journalError || !DesktopContext.infrastructure.firewall_readable ? "?" : DesktopContext.infrastructure.firewall_hooked ? "ON" : "OFF"
+                ink: DesktopContext.journalError || !DesktopContext.infrastructure.firewall_readable ? Colours.palette.m3onSurfaceVariant : DesktopContext.infrastructure.firewall_hooked ? Colours.palette.m3primary : Colours.palette.m3error
             }
             Indicator {
                 symbol: "computer"
-                value: DesktopContext.vmKnown ? String(DesktopContext.runningVms) + (DesktopContext.vmPartial ? "+" : "") : "?"
+                value: !DesktopContext.journalError && DesktopContext.vmKnown ? String(DesktopContext.runningVms) + (DesktopContext.vmPartial ? "+" : "") : "?"
                 ink: Colours.palette.m3onSurface
             }
             Indicator {
                 symbol: "inventory_2"
-                value: DesktopContext.infrastructure.containers_known ? String(DesktopContext.runningContainers) : "?"
+                value: !DesktopContext.journalError && DesktopContext.infrastructure.containers_known ? String(DesktopContext.runningContainers) : "?"
                 ink: Colours.palette.m3onSurface
             }
             Indicator {

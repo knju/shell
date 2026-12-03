@@ -430,9 +430,11 @@ StyledWindow {
             onDismiss: root.detailView = ""
             onNavigate: (view, iface) => { root.detailInterface = iface; root.detailView = view; }
             onWorkspace: {
+                const workspace = DesktopContext.labWorkspace;
                 root.detailView = "";
                 root.close();
-                Qt.callLater(() => Hypr.focusWorkspace(DesktopContext.labWorkspace));
+                if (workspace > 0)
+                    Qt.callLater(() => Hypr.focusWorkspace(workspace));
             }
         }
     }
